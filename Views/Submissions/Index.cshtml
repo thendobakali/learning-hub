@@ -1,0 +1,92 @@
+@model SubmissionListVm
+@{
+    var learner = User.IsInRole(Roles.Learner);
+    var assessor = User.IsInRole(Roles.Assessor);
+    ViewData["Title"] = learner ? "My submissions" : assessor ? "Marking" : "Submissions";
+    var all = Model.Counts.Values.Sum();
+    var toMark = Model.Counts.GetValueOrDefault(SubmissionStatus.Submitted) + Model.Counts.GetValueOrDefault(SubmissionStatus.Overturned);
+}
+<div class="page-head">
+  <div>
+    <h1>@ViewData["Title"]</h1>
+    <div class="sub">@(learner ? "Everything you've handed in and where it is in the process."
+        : assessor ? $"{toMark} waiting for you. Download scripts to mark offline, or review online answers." : "All learner evidence across cohorts.")</div>
+  </div>
+  @if (learner) { <a class="btn btn-primary" asp-controller="Courses" asp-action="Index"><i class="bi bi-journal-bookmark"></i> Go to my courses</a> }
+</div>
+
+@if (Model.Scope != null) {
+  <ul class="nav nav-underline mb-3">
+    <li class="nav-item"><a class="nav-link @(Model.Scope == "mine" ? "active" : "")" asp-route-scope="mine" asp-route-materialId="@Model.MaterialId">Assigned to me</a></li>
+    <li class="nav-item"><a class="nav-link @(Model.Scope == "all" ? "active" : "")" asp-route-scope="all" asp-route-materialId="@Model.MaterialId">All cohorts</a></li>
+  </ul>
+}
+@if (Model.MaterialTitle != null) {
+  <div class="alert alert-light border d-flex justify-content-between align-items-center py-2">
+    <span><i class="bi bi-funnel"></i> Showing only <b>@Model.MaterialTitle</b></span>
+    <a asp-route-scope="@Model.Scope" class="small">Show all assessments</a>
+  </div>
+}
+
+<form method="get" class="d-flex flex-wrap gap-2 align-items-center mb-3">
+  @if (Model.Status != null) { <input type="hidden" name="status" value="@Model.Status" /> }
+  @if (Model.Scope != null) { <input type="hidden" name="scope" value="@Model.Scope" /> }
+  @if (Model.MaterialId != null) { <input type="hidden" name="materialId" value="@Model.MaterialId" /> }
+  <div class="input-group" style="max-width:320px">
+    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+    <input name="q" value="@Model.Q" class="form-control" placeholder="@(learner ? "Search title" : "Search title or learner")" />
+  </div>
+  <select name="cohortId" class="form-select" style="max-width:260px" onchange="this.form.submit()">
+    <option value="">All cohorts</option>
+    @foreach (var c in Model.Cohorts) { <option value="@c.Id" selected="@(c.Id == Model.CohortId)">@c.Name</option> }
+  </select>
+  <button class="btn btn-outline-secondary">Filter</button>
+</form>
+
+<div class="tabs mb-3">
+  <a class="@(Model.Status == null ? "on" : "")" asp-action="Index" asp-route-q="@Model.Q" asp-route-cohortId="@Model.CohortId" asp-route-scope="@Model.Scope" asp-route-materialId="@Model.MaterialId">All <span class="cnt">@all</span></a>
+  @foreach (var st in Enum.GetValues<SubmissionStatus>()) {
+    <a class="@(Model.Status == st ? "on" : "")" asp-action="Index" asp-route-status="@st" asp-route-q="@Model.Q" asp-route-cohortId="@Model.CohortId" asp-route-scope="@Model.Scope" asp-route-materialId="@Model.MaterialId">
+      @Ui.StatusLabel(st) <span class="cnt">@Model.Counts.GetValueOrDefault(st)</span></a>
+  }
+</div>
+
+<div class="card-x">
+  @if (Model.Items.Count == 0) {
+    <div class="empty"><i class="bi bi-inbox"></i>Nothing here.</div>
+  } else {
+  <div class="table-responsive">
+  <table class="table table-x">
+    <thead><tr><th>Assessment</th>@if (!learner) { <th>Learner</th> }<th>Cohort</th><th>Submitted</th><th>Status</th><th>Result</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var s in Model.Items) {
+      var online = s.Material?.Kind == MaterialKind.OnlineAssessment;
+      <tr>
+        <td>
+          <a class="row-link" asp-action="Details" asp-route-id="@s.Id">@s.Title</a>
+          <div class="meta">
+            @if (s.Material != null) { <span class="badge-st @Ui.CompClass(s.Material.Component) me-1">@Ui.CompLabel(s.Material.Component)</span> }
+            @if (online) { <i class="bi bi-ui-checks"></i> <text>Online</text> } else if (s.FileId != null) { <i class="bi bi-paperclip"></i> <text>Script uploaded</text> }
+          </div>
+        </td>
+        @if (!learner) {
+          <td class="text-nowrap"><div class="d-flex align-items-center gap-2"><span class="avatar avatar-sm role-learner">@Ui.Initials(s.Learner?.FullName)</span>@s.Learner?.FullName</div></td>
+        }
+        <td class="text-nowrap">@s.Cohort?.Name<div class="meta">@s.Cohort?.Programme?.Code</div></td>
+        <td class="text-nowrap">@Ui.Date(s.SubmittedOn)<div class="meta">@Ui.Ago(s.SubmittedOn)</div></td>
+        <td><partial name="_Status" model="s.Status" /></td>
+        <td class="text-nowrap"><span class="oc @Ui.OutcomeClass(s.Outcome)">@Ui.OutcomeLabel(s.Outcome)</span>
+          @if (s.Score != null) { <div class="meta">Score @s.Score/@s.MaxScore</div> }</td>
+        <td class="text-end text-nowrap">
+          @if (!learner && s.FileId != null) { <a class="btn btn-sm btn-light border" asp-controller="Files" asp-action="Get" asp-route-id="@s.FileId" title="Download script"><i class="bi bi-download"></i></a> }
+          @if (Ui.CanMark(User, s)) { <a class="btn btn-sm btn-primary" asp-action="Mark" asp-route-id="@s.Id">@(online ? "Review" : "Mark")</a> }
+          else if (Ui.CanModerate(User, s)) { <a class="btn btn-sm btn-success" asp-action="Moderate" asp-route-id="@s.Id">Moderate</a> }
+          else { <a class="btn btn-sm btn-light border" asp-action="Details" asp-route-id="@s.Id">View</a> }
+        </td>
+      </tr>
+    }
+    </tbody>
+  </table>
+  </div>
+  }
+</div>

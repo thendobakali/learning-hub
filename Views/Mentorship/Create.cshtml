@@ -1,0 +1,74 @@
+@model MentorshipForm
+@{
+    ViewData["Title"] = "Log a mentorship session";
+    var learners = (List<Lms.Data.DemoUser>)ViewBag.Learners;
+}
+<div class="page-head">
+  <div>
+    <a class="small text-decoration-none" asp-action="Index"><i class="bi bi-arrow-left"></i> Back to mentorship logs</a>
+    <h1 class="mt-1">Log a mentorship session</h1>
+    <div class="sub">The learner can see these notes and action items on their profile.</div>
+  </div>
+</div>
+<div class="row"><div class="col-xl-8">
+  <form method="post" class="card-x">
+    <div class="bd">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label asp-for="LearnerId" class="form-label fw-semibold"></label>
+          <select asp-for="LearnerId" class="form-select">
+            <option value="">Choose…</option>
+            @foreach (var l in learners) { <option value="@l.Id">@l.FullName</option> }
+          </select>
+          <span asp-validation-for="LearnerId" class="text-danger small"></span>
+        </div>
+        <div class="col-md-3">
+          <label asp-for="Date" class="form-label fw-semibold"></label>
+          <input asp-for="Date" class="form-control" />
+        </div>
+        <div class="col-md-3">
+          <label asp-for="DurationMinutes" class="form-label fw-semibold">Minutes</label>
+          <input asp-for="DurationMinutes" type="number" min="5" step="5" class="form-control" />
+        </div>
+        <div class="col-md-6">
+          <label asp-for="Mode" class="form-label fw-semibold">How did you meet?</label>
+          <select asp-for="Mode" class="form-select">
+            @foreach (var m in Enum.GetValues<MeetingMode>()) { <option value="@m">@Ui.MeetLabel(m)</option> }
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label asp-for="Topics" class="form-label fw-semibold"></label>
+          <input asp-for="Topics" class="form-control" placeholder="Comma separated, e.g. Time management, Career goals" />
+          <span asp-validation-for="Topics" class="text-danger small"></span>
+        </div>
+        <div class="col-12">
+          <label asp-for="Notes" class="form-label fw-semibold">Session notes</label>
+          <textarea asp-for="Notes" class="form-control" rows="5" placeholder="What did you discuss? How is the learner progressing at work and in class?"></textarea>
+          <span asp-validation-for="Notes" class="text-danger small"></span>
+        </div>
+        <div class="col-12">
+          <label asp-for="ActionItems" class="form-label fw-semibold"></label>
+          <textarea asp-for="ActionItems" class="form-control" rows="3"></textarea>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Wellbeing check-in</label>
+          <div class="d-flex gap-2">
+            @for (var i = 1; i <= 5; i++) {
+              <input type="radio" class="btn-check" name="Wellbeing" id="w@(i)" value="@i" checked="@(Model.Wellbeing == i)">
+              <label class="btn btn-light border fs-5 px-2 py-1" for="w@(i)" title="@i/5">@Ui.Mood(i)</label>
+            }
+          </div>
+        </div>
+        <div class="col-md-6">
+          <label asp-for="NextMeeting" class="form-label fw-semibold"></label>
+          <input asp-for="NextMeeting" class="form-control" />
+          <span asp-validation-for="NextMeeting" class="text-danger small"></span>
+        </div>
+      </div>
+      <div class="d-flex gap-2 mt-4">
+        <button class="btn btn-primary"><i class="bi bi-save"></i> Save session</button>
+        <a class="btn btn-link" asp-action="Index">Cancel</a>
+      </div>
+    </div>
+  </form>
+</div></div>

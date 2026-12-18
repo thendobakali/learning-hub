@@ -1,0 +1,42 @@
+# Azure DevOps build pipeline for Learning Hub.
+# The code lives on GitHub; this pipeline builds every push to main and every pull request,
+# then publishes the compiled app as a pipeline artifact ("drop").
+#
+# Deployment is deliberately NOT included: the app currently runs in demo mode (login switched off),
+# which must never be exposed publicly. Add a deploy stage only after login is turned back on.
+
+trigger:
+  branches:
+    include: [ main ]
+
+pr:
+  branches:
+    include: [ main ]
+
+pool:
+  vmImage: windows-latest
+
+variables:
+  buildConfiguration: Release
+
+steps:
+  - task: UseDotNet@2
+    displayName: Install .NET 10 SDK
+    inputs:
+      packageType: sdk
+      version: 10.x
+
+  - script: dotnet restore Lms.csproj
+    displayName: Restore packages
+
+  - script: dotnet build Lms.csproj --configuration $(buildConfiguration) --no-restore
+    displayName: Build
+
+  - script: dotnet publish Lms.csproj --configuration $(buildConfiguration) --no-build --output $(Build.ArtifactStagingDirectory)/app
+    displayName: Publish
+
+  - task: PublishPipelineArtifact@1
+    displayName: Upload build artifact
+    inputs:
+      targetPath: $(Build.ArtifactStagingDirectory)/app
+      artifact: drop

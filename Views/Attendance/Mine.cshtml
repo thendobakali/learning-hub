@@ -1,0 +1,38 @@
+@model AttendanceVm
+@{ ViewData["Title"] = "My attendance"; }
+<div class="page-head">
+  <div><h1>My attendance</h1><div class="sub">You need at least 80% attendance to complete your programme.</div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-4">
+    <div class="card-x p-3 h-100">
+      <div class="meta">Attendance rate</div>
+      <div class="fs-2 fw-bold oc @Ui.RateClass(Model.OverallRate)">@Ui.RateText(Model.OverallRate)</div>
+      <div class="progress-thin mt-2"><span style="width:@(Model.OverallRate ?? 0)%;background:@(Model.OverallRate >= 80 ? "var(--verified)" : "var(--overturned)")"></span></div>
+    </div>
+  </div>
+  @foreach (var st in Enum.GetValues<AttendanceStatus>()) {
+    <div class="col-6 col-md-2"><div class="card-x stat h-100"><div><div class="n"><span class="@Ui.AttClass(st)" style="color:var(--c)">@Model.MyRecords.Count(r => r.Status == st)</span></div><div class="l">@st</div></div></div></div>
+  }
+</div>
+
+<div class="card-x">
+  <div class="hd">Class history</div>
+  @if (Model.MyRecords.Count == 0) { <div class="empty"><i class="bi bi-calendar"></i>No attendance recorded yet.</div> } else {
+  <table class="table table-x">
+    <thead><tr><th>Date</th><th>Class</th><th>Cohort</th><th>Status</th><th>Note</th></tr></thead>
+    <tbody>
+    @foreach (var r in Model.MyRecords) {
+      <tr>
+        <td class="text-nowrap">@r.ClassSession!.Start.ToString("ddd dd MMM yyyy")<div class="meta">@r.ClassSession.Start.ToString("HH:mm")–@r.ClassSession.End.ToString("HH:mm")</div></td>
+        <td><a class="row-link" asp-action="Register" asp-route-id="@r.ClassSessionId">@r.ClassSession.Title</a></td>
+        <td>@r.ClassSession.Cohort?.Name</td>
+        <td><span class="badge-st @Ui.AttClass(r.Status)"><i class="bi @Ui.AttIcon(r.Status)"></i> @r.Status</span></td>
+        <td class="meta">@r.Note</td>
+      </tr>
+    }
+    </tbody>
+  </table>
+  }
+</div>

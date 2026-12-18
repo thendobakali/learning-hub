@@ -1,0 +1,114 @@
+@model MaterialForm
+@{
+    var module = (Module)ViewBag.Module;
+    var manager = CourseAccess.IsManager(User);
+    ViewData["Title"] = manager ? "Add official material" : "Add my own material";
+    var kinds = Enum.GetValues<MaterialKind>().Where(k => manager || k != MaterialKind.Summative).ToList();
+}
+<div class="page-head">
+  <div>
+    <a class="small text-decoration-none" asp-controller="Courses" asp-action="Module" asp-route-id="@module.Id" asp-route-tab="@Model.Component"><i class="bi bi-arrow-left"></i> @module.Code @module.Title</a>
+    <h1 class="mt-1">@ViewData["Title"]</h1>
+    <div class="sub">@(manager ? "Official material appears to every cohort on this course." : "Your own material is labelled with your name. Keep it as a draft until you're ready to share it with learners. Summative assessments are added by the programme manager.")</div>
+  </div>
+</div>
+
+<div class="row"><div class="col-xl-9">
+  @if (!ViewData.ModelState.IsValid) { <div class="alert alert-danger"><div asp-validation-summary="All" class="mb-0"></div></div> }
+  <form method="post" enctype="multipart/form-data" class="card-x">
+    <input type="hidden" asp-for="ModuleId" />
+    <div class="bd">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label asp-for="Component" class="form-label fw-semibold">Part of module</label>
+          <select asp-for="Component" class="form-select">
+            @foreach (var c in Enum.GetValues<ComponentType>()) { <option value="@c">@Ui.CompLabel(c)</option> }
+          </select>
+        </div>
+        <div class="col-md-8">
+          <label asp-for="Kind" class="form-label fw-semibold">Type</label>
+          <select asp-for="Kind" class="form-select" id="kind">
+            @foreach (var k in kinds) { <option value="@k">@Ui.KindLabel(k)</option> }
+          </select>
+        </div>
+        <div class="col-12">
+          <label asp-for="Title" class="form-label fw-semibold"></label>
+          <input asp-for="Title" class="form-control" placeholder="e.g. Revision notes – filing systems" />
+        </div>
+        <div class="col-12">
+          <label asp-for="Description" class="form-label fw-semibold">Instructions / description</label>
+          <textarea asp-for="Description" class="form-control" rows="2"></textarea>
+        </div>
+        <div class="col-md-6 file-only">
+          <label class="form-label fw-semibold">File</label>
+          <input type="file" name="file" class="form-control" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.jpg,.png" />
+          <div class="form-text">PDF, Word, PowerPoint, Excel or images – up to 25 MB.</div>
+        </div>
+        <div class="col-md-6 file-only">
+          <label asp-for="Url" class="form-label fw-semibold"></label>
+          <input asp-for="Url" class="form-control" placeholder="https://… (video, website)" />
+        </div>
+        <div class="col-md-4">
+          <label asp-for="DueDate" class="form-label fw-semibold"></label>
+          <input asp-for="DueDate" class="form-control" />
+        </div>
+        <div class="col-md-8 d-flex align-items-end">
+          <div class="form-check form-switch mb-2">
+            <input asp-for="Published" class="form-check-input" role="switch" />
+            <label asp-for="Published" class="form-check-label"></label>
+          </div>
+        </div>
+      </div>
+
+      <div id="quiz" class="mt-4" style="display:none">
+        <h6 class="fw-semibold"><i class="bi bi-ui-checks"></i> Multiple-choice questions</h6>
+        <div class="row g-3 mb-3">
+          <div class="col-md-3"><label asp-for="PassMark" class="form-label"></label><input asp-for="PassMark" class="form-control" /></div>
+          <div class="col-md-3"><label asp-for="TimeLimitMinutes" class="form-label"></label><input asp-for="TimeLimitMinutes" class="form-control" /></div>
+        </div>
+        <div id="questions">
+          @for (var i = 0; i < Model.Questions.Count; i++) {
+            <div class="q-edit card-x p-3 mb-2">
+              <label class="form-label fw-semibold">Question <span class="qn">@(i + 1)</span></label>
+              <input name="Questions[@i].Text" value="@Model.Questions[i].Text" class="form-control mb-2" placeholder="Question text" />
+              @foreach (var (letter, idx) in new[] { ("A", 0), ("B", 1), ("C", 2), ("D", 3) }) {
+                var val = letter switch { "A" => Model.Questions[i].A, "B" => Model.Questions[i].B, "C" => Model.Questions[i].C, _ => Model.Questions[i].D };
+                <div class="input-group input-group-sm mb-1">
+                  <span class="input-group-text"><input class="form-check-input mt-0 me-1" type="radio" name="Questions[@i].Correct" value="@idx" checked="@(Model.Questions[i].Correct == idx)" title="Correct answer"> @letter</span>
+                  <input name="Questions[@i].@letter" value="@val" class="form-control" placeholder="Option @letter" />
+                </div>
+              }
+              <div class="form-text">Tick the correct answer.</div>
+            </div>
+          }
+        </div>
+        <button type="button" class="btn btn-sm btn-light border" id="addQ"><i class="bi bi-plus"></i> Add question</button>
+      </div>
+
+      <div class="d-flex gap-2 mt-4">
+        <button class="btn btn-primary"><i class="bi bi-save"></i> Save material</button>
+        <a class="btn btn-link" asp-controller="Courses" asp-action="Module" asp-route-id="@module.Id" asp-route-tab="@Model.Component">Cancel</a>
+      </div>
+    </div>
+  </form>
+</div></div>
+
+<script>
+  const kind = document.getElementById('kind'), quiz = document.getElementById('quiz');
+  function sync() {
+    const isQuiz = kind.value === 'OnlineAssessment';
+    quiz.style.display = isQuiz ? '' : 'none';
+    document.querySelectorAll('.file-only').forEach(e => e.style.display = isQuiz ? 'none' : '');
+  }
+  kind.addEventListener('change', sync); sync();
+  document.getElementById('addQ').addEventListener('click', () => {
+    const list = document.getElementById('questions'), blocks = list.querySelectorAll('.q-edit'), n = blocks.length;
+    const copy = blocks[n - 1].cloneNode(true);
+    copy.querySelectorAll('input').forEach(inp => {
+      inp.name = inp.name.replace(/Questions\[\d+\]/, `Questions[${n}]`);
+      if (inp.type === 'radio') inp.checked = inp.value === '0'; else inp.value = '';
+    });
+    copy.querySelector('.qn').textContent = n + 1;
+    list.appendChild(copy);
+  });
+</script>

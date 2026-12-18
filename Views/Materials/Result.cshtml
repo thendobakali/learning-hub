@@ -1,0 +1,14 @@
+@model QuizResultVm
+@{ ViewData["Title"] = "Result: " + Model.Quiz.Title; var pass = Model.Percent >= (Model.Quiz.PassMark ?? 0); }
+<div class="page-head">
+  <div>
+    <a class="small text-decoration-none" asp-controller="Courses" asp-action="Module" asp-route-id="@Model.Quiz.ModuleId" asp-route-tab="@Model.Quiz.Component"><i class="bi bi-arrow-left"></i> Back to module</a>
+    <h1 class="mt-1">@Model.Quiz.Title</h1>
+    <div class="sub">@(User.IsInRole(Roles.Learner) ? "Practice attempt – not recorded." : "Preview – nothing was saved.")</div>
+  </div>
+</div>
+<div class="card-x p-3 mb-3 d-flex align-items-center gap-3" style="max-width:520px">
+  <div class="fs-1 fw-bold @(pass ? "oc-c" : "oc-nyc")">@Model.Percent%</div>
+  <div><b>@Model.Score / @Model.Max</b><div class="meta">Pass mark @Model.Quiz.PassMark% – @(pass ? "you would pass" : "below the pass mark")</div></div>
+</div>
+<partial name="_QuizReview" model="(Model.Quiz.Questions.OrderBy(q => q.Order).ToList(), Model.Answers)" />

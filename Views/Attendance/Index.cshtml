@@ -1,0 +1,71 @@
+@model AttendanceVm
+@{
+    ViewData["Title"] = "Attendance";
+    var below = Model.Rows.Count(r => r.Rate < 80);
+}
+<div class="page-head">
+  <div><h1>Attendance register</h1><div class="sub">Rate = present + late ÷ sessions recorded (excused absences don't count against the learner). Target: 80%.</div></div>
+  <form method="get">
+    <select name="cohortId" class="form-select" onchange="this.form.submit()">
+      <option value="">All cohorts</option>
+      @foreach (var c in Model.Cohorts) { <option value="@c.Id" selected="@(c.Id == Model.CohortId)">@c.Name</option> }
+    </select>
+  </form>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="card-x stat"><div class="ic st-verified"><i class="bi bi-person-check"></i></div><div><div class="n">@Ui.RateText(Model.OverallRate)</div><div class="l">Overall attendance</div></div></div></div>
+  <div class="col-md-4"><div class="card-x stat"><div class="ic st-overturned"><i class="bi bi-clipboard-x"></i></div><div><div class="n">@Model.Outstanding.Count</div><div class="l">Registers outstanding</div></div></div></div>
+  <div class="col-md-4"><div class="card-x stat"><div class="ic st-assessed"><i class="bi bi-exclamation-triangle"></i></div><div><div class="n">@below</div><div class="l">Learners below 80%</div></div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card-x">
+      <div class="hd">Learner attendance <span class="meta fw-normal">lowest first</span></div>
+      @if (Model.Rows.Count == 0) { <div class="empty">No registers taken yet.</div> } else {
+      <table class="table table-x">
+        <thead><tr><th>Learner</th><th class="text-center">Present</th><th class="text-center">Late</th><th class="text-center">Absent</th><th class="text-center">Excused</th><th style="width:28%">Rate</th></tr></thead>
+        <tbody>
+        @foreach (var r in Model.Rows) {
+          <tr>
+            <td><a class="row-link" asp-controller="Learners" asp-action="Details" asp-route-id="@r.LearnerId">@r.Name</a>
+              @if (r.Rate < 80) { <i class="bi bi-flag-fill text-danger ms-1" title="Below 80%"></i> }<div class="meta">@r.CohortName</div></td>
+            <td class="text-center">@r.Present</td><td class="text-center">@r.Late</td>
+            <td class="text-center @(r.Absent > 2 ? "text-danger fw-semibold" : "")">@r.Absent</td><td class="text-center">@r.Excused</td>
+            <td><div class="d-flex align-items-center gap-2"><div class="progress-thin flex-grow-1"><span style="width:@(r.Rate ?? 0)%;background:@(r.Rate >= 80 ? "var(--verified)" : r.Rate >= 70 ? "var(--assessed)" : "var(--overturned)")"></span></div>
+              <span class="oc @Ui.RateClass(r.Rate)">@Ui.RateText(r.Rate)</span></div></td>
+          </tr>
+        }
+        </tbody>
+      </table>
+      }
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card-x mb-3">
+      <div class="hd">Registers outstanding</div>
+      @if (Model.Outstanding.Count == 0) { <div class="empty"><i class="bi bi-check2-circle"></i>All registers are up to date.</div> }
+      <ul class="list-unstyled m-0">
+        @foreach (var s in Model.Outstanding) {
+          <li class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
+            <div><b>@s.Title</b><div class="meta">@s.Cohort?.Name · @Ui.SessionTime(s)</div></div>
+            <a class="btn btn-sm @(Ui.CanTakeRegister(User) ? "btn-primary" : "btn-light border")" asp-action="Register" asp-route-id="@s.Id">@(Ui.CanTakeRegister(User) ? "Take" : "View")</a>
+          </li>
+        }
+      </ul>
+    </div>
+    <div class="card-x">
+      <div class="hd">Recent registers</div>
+      <ul class="list-unstyled m-0">
+        @foreach (var s in Model.Recent) {
+          var att = s.Attendance.Count(a => a.Status is AttendanceStatus.Present or AttendanceStatus.Late);
+          <li class="px-3 py-2 border-bottom">
+            <a class="row-link" asp-action="Register" asp-route-id="@s.Id">@s.Title</a>
+            <div class="d-flex justify-content-between meta"><span>@s.Cohort?.Name · @s.Start.ToString("ddd dd MMM")</span><span>@att/@s.Attendance.Count present</span></div>
+          </li>
+        }
+      </ul>
+    </div>
+  </div>
+</div>

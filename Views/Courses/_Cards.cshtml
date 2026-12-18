@@ -1,0 +1,32 @@
+@model List<CourseCard>
+@{ var learner = User.IsInRole(Roles.Learner); }
+@if (Model.Count == 0) {
+  <div class="card-x"><div class="empty"><i class="bi bi-journal-x"></i>No courses linked to you yet.</div></div>
+}
+<div class="row g-3">
+  @foreach (var c in Model) {
+    var pct = c.Total == 0 ? 0 : 100 * c.Done / c.Total;
+    <div class="@(ViewData["CardCol"] ?? "col-md-6 col-xxl-4")">
+      <a class="card-x course-card h-100" asp-controller="Courses" asp-action="Details" asp-route-id="@c.Id" style="--cc:@Ui.CohortColor(c.Id + 2)">
+        <div class="course-top"><span class="badge text-bg-dark">@c.Code</span>
+          @if (c.ToMark > 0) { <span class="badge text-bg-warning"><i class="bi bi-inbox"></i> @c.ToMark to mark</span> }</div>
+        <div class="bd">
+          <h5 class="mb-1">@c.Name</h5>
+          <p class="meta clamp-2 mb-2">@c.Description</p>
+          <div class="d-flex flex-wrap gap-3 small mb-2">
+            <span><i class="bi bi-collection"></i> @c.Modules modules</span>
+            @if (!learner) { <span><i class="bi bi-people"></i> @c.Learners learners</span> }
+          </div>
+          @if (c.MyCohorts.Count > 0) { <div class="small mb-2"><i class="bi bi-diagram-3"></i> @string.Join(", ", c.MyCohorts)</div> }
+          @if (learner) {
+            <div class="d-flex align-items-center gap-2 mt-2"><div class="progress-thin flex-grow-1"><span style="width:@pct%;background:var(--verified)"></span></div>
+              <span class="meta text-nowrap">@c.Done/@c.Total assessments competent</span></div>
+          }
+          @if (c.NextClass != null) {
+            <div class="next-class mt-2"><i class="bi bi-calendar-event"></i> Next class: <b>@(c.NextClass.Start.Date == DateTime.Today ? "Today" : c.NextClass.Start.ToString("ddd dd MMM")) @c.NextClass.Start.ToString("HH:mm")</b> – @c.NextClass.Title</div>
+          }
+        </div>
+      </a>
+    </div>
+  }
+</div>

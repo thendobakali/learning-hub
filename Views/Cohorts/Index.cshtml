@@ -1,0 +1,33 @@
+@model List<CohortProgress>
+@{
+    ViewData["Title"] = "Programmes & cohorts";
+    var programmes = (List<Programme>)ViewBag.Programmes;
+}
+<div class="page-head">
+  <div><h1>Programmes &amp; cohorts</h1><div class="sub">@programmes.Count programmes · @Model.Count cohorts · @Model.Sum(c => c.Learners) enrolments</div></div>
+</div>
+
+@foreach (var p in programmes) {
+  var rows = Model.Where(c => c.Programme == p.Name).ToList();
+  <div class="card-x mb-3">
+    <div class="hd"><span><span class="badge text-bg-dark me-2">@p.Code</span>@p.Name</span><span class="meta fw-normal">@rows.Count cohort(s)</span></div>
+    @if (rows.Count == 0) { <div class="empty">No cohorts yet.</div> } else {
+    <table class="table table-x">
+      <thead><tr><th>Cohort</th><th>Start date</th><th class="text-center">Learners</th><th class="text-center">Submissions</th><th class="text-center">Competent</th><th style="width:26%">Verified</th></tr></thead>
+      <tbody>
+      @foreach (var c in rows) {
+        var pct = c.Submissions == 0 ? 0 : 100 * c.Verified / c.Submissions;
+        <tr>
+          <td><a class="row-link" asp-action="Details" asp-route-id="@c.Id">@c.Name</a></td>
+          <td>@Ui.Date(c.StartDate) @if (c.StartDate > DateTime.UtcNow) { <span class="badge text-bg-light border">Upcoming</span> } else { <span class="badge text-bg-light border text-success">Running</span> }</td>
+          <td class="text-center">@c.Learners</td>
+          <td class="text-center">@c.Submissions</td>
+          <td class="text-center">@c.Competent</td>
+          <td><div class="d-flex align-items-center gap-2"><div class="progress-thin flex-grow-1"><span style="width:@pct%;background:var(--verified)"></span></div><span class="meta">@pct%</span></div></td>
+        </tr>
+      }
+      </tbody>
+    </table>
+    }
+  </div>
+}

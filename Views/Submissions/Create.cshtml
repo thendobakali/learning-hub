@@ -1,0 +1,41 @@
+@{
+    ViewData["Title"] = "New submission";
+    var cohorts = (List<Cohort>)ViewBag.Cohorts;
+}
+<div class="page-head">
+  <div><h1>New submission</h1><div class="sub">Hand in evidence for assessment. An assessor will be notified.</div></div>
+</div>
+
+<div class="row">
+  <div class="col-lg-8">
+    @if (cohorts.Count == 0) {
+      <div class="card-x"><div class="empty"><i class="bi bi-person-x"></i>You're not enrolled in a cohort yet – ask your facilitator.</div></div>
+    } else {
+    <form method="post" class="card-x">
+      <div class="bd">
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Cohort</label>
+          <select name="cohortId" class="form-select">
+            @foreach (var c in cohorts) { <option value="@c.Id">@c.Name – @c.Programme?.Name</option> }
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Title</label>
+          <input name="title" class="form-control" placeholder="e.g. Workplace Logbook – Term 2" required maxlength="200" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Notes / evidence description</label>
+          <textarea name="notes" class="form-control" rows="6" placeholder="Describe what you're submitting, what's attached and anything the assessor should know."></textarea>
+          <div class="form-text">File uploads aren't part of this demo yet – describe the evidence here.</div>
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" id="decl" required>
+          <label class="form-check-label" for="decl">I declare that this is my own work.</label>
+        </div>
+        <button class="btn btn-primary"><i class="bi bi-send"></i> Submit for assessment</button>
+        <a class="btn btn-link" asp-action="Index">Cancel</a>
+      </div>
+    </form>
+    }
+  </div>
+</div>

@@ -1,0 +1,33 @@
+@model Submission
+@{ ViewData["Title"] = "Moderate: " + Model.Title; }
+<div class="page-head">
+  <div>
+    <a class="small text-decoration-none" asp-action="Details" asp-route-id="@Model.Id"><i class="bi bi-arrow-left"></i> Back to submission</a>
+    <h1 class="mt-1">Moderate: @Model.Title</h1>
+    <div class="sub">Check the assessor's decision. Verify it, or overturn it and send it back for re-assessment.</div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6"><partial name="_Summary" model="Model" /></div>
+  <div class="col-lg-6">
+    <div class="card-x mb-3">
+      <div class="hd"><span>Assessor decision</span><span class="oc @Ui.OutcomeClass(Model.Outcome)">@Ui.OutcomeLabel(Model.Outcome)</span></div>
+      <div class="bd">
+        <div class="meta mb-1">Feedback from @ViewBag.Assessor</div>
+        <div class="quote @(Model.Outcome == Outcome.Competent ? "st-verified" : "st-overturned")">@Model.AssessorFeedback</div>
+      </div>
+    </div>
+    <form method="post" class="card-x">
+      <div class="hd">Moderation</div>
+      <div class="bd">
+        <label class="form-label fw-semibold">Moderation comment</label>
+        <textarea name="comment" class="form-control mb-3" rows="4" placeholder="Was the process followed and is the decision supported by the evidence?" required></textarea>
+        <div class="d-flex gap-2">
+          <button name="approve" value="true" class="btn btn-success"><i class="bi bi-patch-check"></i> Verify decision</button>
+          <button name="approve" value="false" class="btn btn-outline-danger"><i class="bi bi-arrow-counterclockwise"></i> Overturn – back to assessor</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>

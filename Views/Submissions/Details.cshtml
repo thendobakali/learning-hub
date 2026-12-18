@@ -1,0 +1,73 @@
+@model SubmissionDetailsVm
+@{
+    var s = Model.S;
+    ViewData["Title"] = s.Title;
+    ViewData["Files"] = Model.Files;
+}
+<div class="page-head">
+  <div>
+    <a class="small text-decoration-none" asp-action="Index"><i class="bi bi-arrow-left"></i> Back to submissions</a>
+    <h1 class="mt-1">@s.Title</h1>
+    <div class="sub">#@s.Id · @s.Learner?.FullName · @s.Cohort?.Name</div>
+  </div>
+  <div class="d-flex gap-2">
+    @if (Ui.CanMark(User, s)) { <a class="btn btn-primary" asp-action="Mark" asp-route-id="@s.Id"><i class="bi bi-clipboard-check"></i> Assess this submission</a> }
+    @if (Ui.CanModerate(User, s)) { <a class="btn btn-success" asp-action="Moderate" asp-route-id="@s.Id"><i class="bi bi-check2-all"></i> Moderate</a> }
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <partial name="_Summary" model="s" />
+
+    <div class="card-x mb-3">
+      <div class="hd"><span><i class="bi bi-clipboard-check me-1"></i> Assessment</span>
+        @if (s.Outcome != null) { <span class="oc @Ui.OutcomeClass(s.Outcome)">@Ui.OutcomeLabel(s.Outcome)</span> }</div>
+      <div class="bd">
+        @if (s.AssessorFeedback == null) {
+          <div class="meta"><i class="bi bi-hourglass"></i> Not assessed yet.</div>
+        } else {
+          <div class="meta mb-1">Feedback from @Ui.NameOf(Model.Names, s.AssessorId)</div>
+          <div class="quote @(s.Outcome == Outcome.Competent ? "st-verified" : "st-overturned")">@s.AssessorFeedback</div>
+        }
+      </div>
+    </div>
+
+    <div class="card-x">
+      <div class="hd"><span><i class="bi bi-check2-all me-1"></i> Moderation</span></div>
+      <div class="bd">
+        @if (s.ModeratorComment == null) {
+          <div class="meta"><i class="bi bi-hourglass"></i> Not moderated yet.</div>
+        } else {
+          <div class="meta mb-1">@(s.Status == SubmissionStatus.Assessed ? "Previous comment" : "Comment") from @Ui.NameOf(Model.Names, s.ModeratorId)@(s.Status == SubmissionStatus.Overturned ? " – decision overturned" : "")</div>
+          <div class="quote @(s.Status == SubmissionStatus.Overturned ? "st-overturned" : "st-verified")">@s.ModeratorComment</div>
+        }
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card-x">
+      <div class="hd"><span><i class="bi bi-clock-history me-1"></i> Audit trail</span><span class="meta fw-normal">@Model.Timeline.Count events</span></div>
+      <div class="bd">
+        <ul class="timeline">
+          @foreach (var a in Model.Timeline) {
+            <li class="@Ui.ActionClass(a.Action)">
+              <span class="dot"><i class="bi @Ui.ActionIcon(a.Action)"></i></span>
+              <div class="fw-semibold">@a.Action</div>
+              <div class="meta">@Ui.NameOf(Model.Names, a.UserId) · @Ui.When(a.At)</div>
+            </li>
+          }
+        </ul>
+        @if (s.Status != SubmissionStatus.Verified) {
+          <div class="meta border-top pt-2"><i class="bi bi-arrow-right-circle"></i> Next:
+            @(s.Status switch {
+                SubmissionStatus.Submitted => "an assessor marks the evidence.",
+                SubmissionStatus.Overturned => "the assessor re-assesses after moderator feedback.",
+                _ => "the moderator verifies or overturns the decision." })
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</div>

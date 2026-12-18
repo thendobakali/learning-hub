@@ -1,0 +1,26 @@
+# Build output
+bin/
+obj/
+out/
+publish/
+*.user
+*.suo
+
+# IDE / tools
+.vs/
+.vscode/
+.idea/
+.claude/
+
+# Local settings and secrets – never commit these
+appsettings.*.local.json
+appsettings.Production.json
+secrets.json
+*.pfx
+*.publishsettings
+.env
+
+# Logs and OS files
+*.log
+Thumbs.db
+.DS_Store

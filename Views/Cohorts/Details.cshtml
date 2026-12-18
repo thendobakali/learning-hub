@@ -1,0 +1,50 @@
+@model CohortDetailsVm
+@{
+    var c = Model.Cohort;
+    ViewData["Title"] = c.Name;
+}
+<div class="page-head">
+  <div>
+    <a class="small text-decoration-none" asp-action="Index"><i class="bi bi-arrow-left"></i> All cohorts</a>
+    <h1 class="mt-1">@c.Name</h1>
+    <div class="sub">@c.Programme?.Name (@c.Programme?.Code) · starts @Ui.Date(c.StartDate)</div>
+  </div>
+  <a class="btn btn-light border" asp-controller="Submissions" asp-action="Index" asp-route-cohortId="@c.Id"><i class="bi bi-folder2-open"></i> Cohort submissions</a>
+</div>
+
+<div class="card-x mb-3">
+  <div class="hd"><span>Learners</span><span class="meta fw-normal">@Model.Learners.Count enrolled</span></div>
+  @if (Model.Learners.Count == 0) { <div class="empty"><i class="bi bi-people"></i>No learners enrolled.</div> } else {
+  <table class="table table-x">
+    <thead><tr><th>Learner</th><th class="text-center">Submissions</th><th class="text-center">In progress</th><th class="text-center">Verified</th><th class="text-center">Competent</th></tr></thead>
+    <tbody>
+    @foreach (var l in Model.Learners) {
+      <tr>
+        <td><div class="d-flex align-items-center gap-2"><span class="avatar avatar-sm role-learner">@Ui.Initials(l.Name)</span><div><b>@l.Name</b><div class="meta">@l.Email</div></div></div></td>
+        <td class="text-center">@l.Submissions</td>
+        <td class="text-center">@l.Pending</td>
+        <td class="text-center">@l.Verified</td>
+        <td class="text-center"><span class="oc @(l.Competent > 0 ? "oc-c" : "oc-none")">@l.Competent</span></td>
+      </tr>
+    }
+    </tbody>
+  </table>
+  }
+</div>
+
+<div class="card-x">
+  <div class="hd">Recent submissions</div>
+  @if (Model.Submissions.Count == 0) { <div class="empty"><i class="bi bi-folder2"></i>Nothing submitted yet.</div> } else {
+  <table class="table table-x">
+    <tbody>
+    @foreach (var s in Model.Submissions.Take(10)) {
+      <tr>
+        <td><a class="row-link" asp-controller="Submissions" asp-action="Details" asp-route-id="@s.Id">@s.Title</a><div class="meta">@s.Learner?.FullName · @Ui.Ago(s.SubmittedOn)</div></td>
+        <td><span class="oc @Ui.OutcomeClass(s.Outcome)">@Ui.OutcomeLabel(s.Outcome)</span></td>
+        <td class="text-end"><partial name="_Status" model="s.Status" /></td>
+      </tr>
+    }
+    </tbody>
+  </table>
+  }
+</div>

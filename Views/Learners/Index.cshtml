@@ -1,0 +1,35 @@
+@model List<LearnerSummary>
+@{
+    ViewData["Title"] = "Learners";
+    var names = (Dictionary<string, Lms.Data.DemoUser>)ViewBag.Names;
+    var filter = ViewBag.Filter as string;
+}
+<div class="page-head">
+  <div><h1>Learners</h1><div class="sub">At risk = attendance below 80% or two or more open behaviour concerns.</div></div>
+  <div class="tabs">
+    <a class="@(filter == null ? "on" : "")" asp-action="Index">All</a>
+    <a class="@(filter == "risk" ? "on" : "")" asp-action="Index" asp-route-filter="risk"><i class="bi bi-flag"></i> At risk</a>
+  </div>
+</div>
+<div class="card-x">
+  <div class="table-responsive">
+  <table class="table table-x">
+    <thead><tr><th>Learner</th><th>Cohort(s)</th><th class="text-center">Attendance</th><th class="text-center">Competent</th><th class="text-center">Open concerns</th><th class="text-center">Commendations</th><th>Last mentored</th></tr></thead>
+    <tbody>
+    @foreach (var r in Model) {
+      <tr>
+        <td class="text-nowrap"><div class="d-flex align-items-center gap-2"><span class="avatar avatar-sm role-learner">@Ui.Initials(r.Name)</span>
+          <div><a class="row-link" asp-action="Details" asp-route-id="@r.Id">@r.Name</a>
+            @if (r.AtRisk) { <span class="badge text-bg-danger ms-1">At risk</span> }<div class="meta">@r.Email</div></div></div></td>
+        <td class="small">@r.Cohorts</td>
+        <td class="text-center"><span class="oc @Ui.RateClass(r.AttendanceRate)">@Ui.RateText(r.AttendanceRate)</span></td>
+        <td class="text-center">@r.Competent / @r.Submissions</td>
+        <td class="text-center">@if (r.OpenConcerns > 0) { <span class="badge-st st-overturned">@r.OpenConcerns</span> } else { <span class="meta">0</span> }</td>
+        <td class="text-center">@if (r.Commendations > 0) { <span class="badge-st st-verified"><i class="bi bi-star-fill"></i> @r.Commendations</span> } else { <span class="meta">0</span> }</td>
+        <td class="small text-nowrap">@(r.LastMentored?.ToString("dd MMM") ?? "—")<div class="meta">@Ui.NameOf(names, r.MentorId)</div></td>
+      </tr>
+    }
+    </tbody>
+  </table>
+  </div>
+</div>

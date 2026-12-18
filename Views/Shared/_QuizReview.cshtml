@@ -1,0 +1,23 @@
+@model (List<QuizQuestion> Questions, List<int> Answers)
+@* Shows each question with the learner's choice and the correct answer. *@
+<div class="card-x">
+  <div class="hd">Answers</div>
+  <table class="table table-x">
+    <tbody>
+    @for (var i = 0; i < Model.Questions.Count; i++) {
+      var q = Model.Questions[i]; var opts = q.OptionList;
+      var pick = i < Model.Answers.Count ? Model.Answers[i] : -1;
+      var ok = pick == q.CorrectIndex;
+      <tr>
+        <td style="width:34px"><i class="bi @(ok ? "bi-check-circle-fill text-success" : "bi-x-circle-fill text-danger")"></i></td>
+        <td>
+          <div class="fw-semibold">@(i + 1). @q.Text</div>
+          <div class="small">Answered: <b>@(pick >= 0 && pick < opts.Length ? $"{(char)('A' + pick)}. {opts[pick]}" : "– not answered –")</b></div>
+          @if (!ok) { <div class="small text-success">Correct: @((char)('A' + q.CorrectIndex)). @opts[q.CorrectIndex]</div> }
+        </td>
+        <td class="text-end meta text-nowrap">@(ok ? q.Marks : 0)/@q.Marks</td>
+      </tr>
+    }
+    </tbody>
+  </table>
+</div>

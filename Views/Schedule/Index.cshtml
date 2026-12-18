@@ -1,0 +1,79 @@
+@model ScheduleVm
+@{
+    ViewData["Title"] = "Class schedule";
+    var canPlan = Ui.CanSchedule(User);
+    var now = DateTime.Now;
+    var weekLabel = $"{Model.Monday:dd MMM} – {Model.Monday.AddDays(6):dd MMM yyyy}";
+    var isThisWeek = DateTime.Today >= Model.Monday && DateTime.Today < Model.Monday.AddDays(7);
+}
+<div class="page-head">
+  <div><h1>Class schedule</h1><div class="sub">@weekLabel @if (isThisWeek) { <span class="badge text-bg-primary ms-1">This week</span> }</div></div>
+  @if (canPlan) { <a class="btn btn-primary" asp-action="Create" asp-route-cohortId="@Model.CohortId"><i class="bi bi-calendar-plus"></i> Schedule a class</a> }
+</div>
+
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+  <div class="btn-group">
+    <a class="btn btn-light border" asp-route-week="@Model.Monday.AddDays(-7).ToString("yyyy-MM-dd")" asp-route-cohortId="@Model.CohortId" title="Previous week"><i class="bi bi-chevron-left"></i></a>
+    <a class="btn btn-light border" asp-route-cohortId="@Model.CohortId">Today</a>
+    <a class="btn btn-light border" asp-route-week="@Model.Monday.AddDays(7).ToString("yyyy-MM-dd")" asp-route-cohortId="@Model.CohortId" title="Next week"><i class="bi bi-chevron-right"></i></a>
+  </div>
+  <form method="get">
+    <input type="hidden" name="week" value="@Model.Monday.ToString("yyyy-MM-dd")" />
+    <select name="cohortId" class="form-select" onchange="this.form.submit()">
+      <option value="">All cohorts</option>
+      @foreach (var c in Model.Cohorts) { <option value="@c.Id" selected="@(c.Id == Model.CohortId)">@c.Name</option> }
+    </select>
+  </form>
+  <div class="ms-auto d-flex flex-wrap gap-3 small">
+    @foreach (var c in Model.Cohorts) { <span><span class="legend-dot" style="background:@Ui.CohortColor(c.Id)"></span>@c.Name</span> }
+  </div>
+</div>
+
+<div class="week" style="--n:@Model.Days.Count">
+  @foreach (var d in Model.Days) {
+    var list = Model.Sessions.Where(s => s.Start.Date == d).ToList();
+    <div class="day-col @(d == DateTime.Today ? "today" : "")">
+      <div class="dh">
+        <div><b>@d.ToString("ddd")</b> <span class="text-muted">@d.ToString("dd MMM")</span></div>
+        @if (canPlan && d >= DateTime.Today) { <a asp-action="Create" asp-route-date="@d.ToString("yyyy-MM-dd")" asp-route-cohortId="@Model.CohortId" title="Add class"><i class="bi bi-plus-circle"></i></a> }
+      </div>
+      @if (list.Count == 0) { <div class="text-center text-muted small py-4">No classes</div> }
+      @foreach (var s in list) {
+        var past = s.Start <= now;
+        <a class="sess @(past ? "past" : "")" style="--cc:@Ui.CohortColor(s.CohortId)" asp-controller="Attendance" asp-action="Register" asp-route-id="@s.Id">
+          <div class="fw-semibold">@s.Start.ToString("HH:mm")–@s.End.ToString("HH:mm")</div>
+          <div class="fw-semibold text-body">@s.Title</div>
+          <div class="meta">@s.Cohort?.Name</div>
+          <div class="meta"><i class="bi @Ui.ModeIcon(s.Mode)"></i> @s.Venue</div>
+          <div class="meta"><i class="bi bi-person-video3"></i> @Ui.NameOf(Model.Names, s.FacilitatorId)</div>
+          @if (past && !User.IsInRole(Roles.Learner)) {
+            if (s.Attendance.Count > 0) {
+              <span class="badge-st st-verified mt-1"><i class="bi bi-check2"></i> @s.Attendance.Count(a => a.Status is AttendanceStatus.Present or AttendanceStatus.Late)/@s.Attendance.Count present</span>
+            } else {
+              <span class="badge-st st-overturned mt-1"><i class="bi bi-exclamation-circle"></i> Register outstanding</span>
+            }
+          }
+        </a>
+      }
+    </div>
+  }
+</div>
+
+<div class="card-x mt-3">
+  <div class="hd">Coming up next</div>
+  @if (Model.Upcoming.Count == 0) { <div class="empty"><i class="bi bi-calendar-x"></i>Nothing scheduled.</div> } else {
+  <table class="table table-x">
+    <tbody>
+    @foreach (var s in Model.Upcoming) {
+      <tr>
+        <td style="width:6px;padding:0;background:@Ui.CohortColor(s.CohortId)"></td>
+        <td class="text-nowrap"><b>@s.Start.ToString("ddd dd MMM")</b><div class="meta">@s.Start.ToString("HH:mm")–@s.End.ToString("HH:mm")</div></td>
+        <td><a class="row-link" asp-controller="Attendance" asp-action="Register" asp-route-id="@s.Id">@s.Title</a><div class="meta">@s.Cohort?.Name</div></td>
+        <td class="meta"><i class="bi @Ui.ModeIcon(s.Mode)"></i> @s.Venue</td>
+        <td class="meta text-nowrap"><i class="bi bi-person-video3"></i> @Ui.NameOf(Model.Names, s.FacilitatorId)</td>
+      </tr>
+    }
+    </tbody>
+  </table>
+  }
+</div>

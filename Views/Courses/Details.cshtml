@@ -1,0 +1,90 @@
+@model CourseVm
+@{
+    var c = Model.Course;
+    ViewData["Title"] = c.Name;
+    var learner = User.IsInRole(Roles.Learner);
+    var manager = CourseAccess.IsManager(User);
+}
+<div class="page-head">
+  <div>
+    <a class="small text-decoration-none" asp-action="Index"><i class="bi bi-arrow-left"></i> @(manager ? "Courses" : "My courses")</a>
+    <h1 class="mt-1"><span class="badge text-bg-dark fs-6 align-middle me-1">@c.Code</span> @c.Name</h1>
+    <div class="sub">@c.Description</div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h5 class="m-0">Modules <span class="meta fw-normal">· @Model.Modules.Count</span></h5>
+      <div class="meta d-none d-md-block">Each module has
+        @foreach (var comp in Enum.GetValues<ComponentType>()) { <span class="badge-st @Ui.CompClass(comp) ms-1"><i class="bi @Ui.CompIcon(comp)"></i> @Ui.CompLabel(comp)</span> }</div>
+    </div>
+    @foreach (var r in Model.Modules) {
+      var m = r.Module;
+      var pct = r.Assessments == 0 ? 0 : 100 * r.Competent / r.Assessments;
+      <a class="card-x module-card mb-2" asp-action="Module" asp-route-id="@m.Id">
+        <div class="mod-num">@m.Order</div>
+        <div class="flex-grow-1 min-w-0">
+          <div class="d-flex justify-content-between gap-2 flex-wrap">
+            <div><span class="meta">@m.Code · @m.Credits credits</span><div class="fw-semibold fs-6 text-body">@m.Title</div></div>
+            <div class="d-flex gap-1 align-items-start flex-wrap">
+              @foreach (var comp in Enum.GetValues<ComponentType>()) {
+                <span class="badge-st @Ui.CompClass(comp)" title="@Ui.CompLabel(comp) materials"><i class="bi @Ui.CompIcon(comp)"></i> @r.Materials[comp]</span>
+              }
+              @if (r.ToMark > 0) { <span class="badge text-bg-warning"><i class="bi bi-inbox"></i> @r.ToMark to mark</span> }
+            </div>
+          </div>
+          <div class="meta mt-1">@m.Description</div>
+          @if (learner) {
+            <div class="d-flex align-items-center gap-2 mt-2"><div class="progress-thin flex-grow-1"><span style="width:@pct%;background:var(--verified)"></span></div>
+              <span class="meta text-nowrap">@r.Competent/@r.Assessments competent</span></div>
+          }
+        </div>
+        <i class="bi bi-chevron-right text-muted"></i>
+      </a>
+    }
+    @if (manager) {
+      <details class="card-x p-3 mt-3">
+        <summary class="fw-semibold"><i class="bi bi-plus-circle"></i> Add a module</summary>
+        <form asp-action="AddModule" method="post" class="row g-2 mt-1">
+          <input type="hidden" name="programmeId" value="@c.Id" />
+          <div class="col-md-3"><input name="code" class="form-control" placeholder="Code e.g. BA-05" required /></div>
+          <div class="col-md-6"><input name="title" class="form-control" placeholder="Module title" required /></div>
+          <div class="col-md-3"><input name="credits" type="number" min="1" class="form-control" placeholder="Credits" required /></div>
+          <div class="col-12"><input name="description" class="form-control" placeholder="Short description" /></div>
+          <div class="col-12"><button class="btn btn-primary btn-sm">Add module</button></div>
+        </form>
+      </details>
+    }
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card-x mb-3">
+      <div class="hd">@(learner ? "My cohort" : "Cohorts")</div>
+      <ul class="list-unstyled m-0">
+        @foreach (var co in Model.Cohorts) {
+          var mine = Model.MyCohortIds.Contains(co.Id) && !learner && !manager;
+          <li class="px-3 py-2 border-bottom @(mine ? "mine" : "")">
+            <div class="d-flex justify-content-between"><b>@co.Name</b> @if (mine) { <span class="badge text-bg-primary">Mine</span> } @if (co.StartDate > DateTime.Today) { <span class="badge text-bg-light border">Upcoming</span> }</div>
+            <div class="meta">Starts @co.StartDate.ToString("dd MMM yyyy") @if (!learner) { <text>· @Model.LearnerCounts.GetValueOrDefault(co.Id) learners</text> }</div>
+            <div class="meta">Facilitator: @Ui.NameOf(Model.Names, co.FacilitatorId) · Assessor: @Ui.NameOf(Model.Names, co.AssessorId)</div>
+            @if (!learner) { <a class="small" asp-controller="Cohorts" asp-action="Details" asp-route-id="@co.Id">Learners &amp; progress</a> }
+          </li>
+        }
+      </ul>
+    </div>
+    <div class="card-x">
+      <div class="hd">Upcoming classes <a class="small fw-normal" asp-controller="Schedule" asp-action="Index">Schedule <i class="bi bi-arrow-right"></i></a></div>
+      @if (Model.Upcoming.Count == 0) { <div class="empty py-3">Nothing scheduled.</div> }
+      <ul class="list-unstyled m-0">
+        @foreach (var s in Model.Upcoming) {
+          <li class="px-3 py-2 border-bottom" style="border-left:4px solid @Ui.CohortColor(s.CohortId)">
+            <a class="row-link" asp-controller="Attendance" asp-action="Register" asp-route-id="@s.Id">@s.Title</a>
+            <div class="meta">@Ui.SessionTime(s) · @s.Cohort?.Name</div>
+          </li>
+        }
+      </ul>
+    </div>
+  </div>
+</div>

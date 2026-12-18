@@ -1,0 +1,212 @@
+@model HomeVm
+@{
+    ViewData["Title"] = "Home";
+    bool learner = User.IsInRole(Roles.Learner), facilitator = User.IsInRole(Roles.Facilitator), assessor = User.IsInRole(Roles.Assessor),
+         moderator = User.IsInRole(Roles.Moderator), mentor = User.IsInRole(Roles.Mentor), manager = CourseAccess.IsManager(User);
+    var hour = DateTime.Now.Hour;
+    var greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+    var first = Model.Me?.FullName.Split(' ')[0];
+    var sub = learner ? "Your courses, classes and what's due." :
+              facilitator && assessor ? "Your classes, your courses and the scripts waiting for you to mark." :
+              facilitator ? "Your classes and the courses you facilitate." :
+              assessor ? "Scripts waiting for you to mark." :
+              moderator ? "Assessments waiting for moderation." :
+              mentor ? "Your mentees and who to see next." : "An overview of every programme.";
+}
+<div class="page-head">
+  <div><h1>@greet, @first</h1><div class="sub">@sub</div></div>
+  <span class="badge text-bg-light border p-2"><i class="bi bi-person-badge"></i> @Model.Me?.RolesLabel</span>
+</div>
+
+@* ---------------- quick numbers ---------------- *@
+<div class="row g-3 mb-3">
+  @if (facilitator) {
+    <div class="col-6 col-xl-3"><a class="card-x stat" asp-controller="Schedule" asp-action="Index"><div class="ic st-submitted"><i class="bi bi-calendar-week"></i></div><div><div class="n">@Model.ClassesThisWeek</div><div class="l">My classes this week</div></div></a></div>
+    <div class="col-6 col-xl-3"><a class="card-x stat" asp-controller="Learners" asp-action="Index"><div class="ic st-verified"><i class="bi bi-people"></i></div><div><div class="n">@Model.MyLearners</div><div class="l">My learners</div></div></a></div>
+    <div class="col-6 col-xl-3"><a class="card-x stat" asp-controller="Attendance" asp-action="Index"><div class="ic st-assessed"><i class="bi bi-clipboard2-check"></i></div><div><div class="n">@Model.Registers.Count</div><div class="l">Registers to take</div></div></a></div>
+  }
+  @if (assessor) {
+    <div class="col-6 col-xl-3"><a class="card-x stat" asp-controller="Submissions" asp-action="Index"><div class="ic st-overturned"><i class="bi bi-inbox"></i></div><div><div class="n">@Model.ToMarkTotal</div><div class="l">Scripts to mark</div></div></a></div>
+  }
+  @if (moderator) {
+    <div class="col-6 col-xl-3"><a class="card-x stat" asp-controller="Submissions" asp-action="Index" asp-route-status="Assessed"><div class="ic st-assessed"><i class="bi bi-shield-check"></i></div><div><div class="n">@Model.ToModerateTotal</div><div class="l">To moderate</div></div></a></div>
+  }
+  @if (learner) {
+    <div class="col-6 col-xl-3"><div class="card-x stat"><div class="ic st-submitted"><i class="bi bi-list-task"></i></div><div><div class="n">@Model.ToDoTotal</div><div class="l">Assessments to do</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card-x stat"><div class="ic st-overturned"><i class="bi bi-alarm"></i></div><div><div class="n">@Model.Overdue</div><div class="l">Overdue</div></div></div></div>
+    <div class="col-6 col-xl-3"><a class="card-x stat" asp-controller="Submissions" asp-action="Index"><div class="ic st-verified"><i class="bi bi-award"></i></div><div><div class="n">@Model.Competent</div><div class="l">Competent (verified)</div></div></a></div>
+    <div class="col-6 col-xl-3"><a class="card-x stat" asp-controller="Attendance" asp-action="Index"><div class="ic st-assessed"><i class="bi bi-clipboard2-check"></i></div><div><div class="n @Ui.RateClass(Model.AttendanceRate)">@Ui.RateText(Model.AttendanceRate)</div><div class="l">My attendance</div></div></a></div>
+  }
+  @if (mentor) {
+    <div class="col-6 col-xl-3"><a class="card-x stat" asp-controller="Mentorship" asp-action="Index"><div class="ic st-verified"><i class="bi bi-people"></i></div><div><div class="n">@Model.Mentees.Count</div><div class="l">Mentees</div></div></a></div>
+  }
+  @if (manager || moderator || mentor) {
+    if (manager || moderator) {
+      <div class="col-6 col-xl-3"><a class="card-x stat" asp-controller="Learners" asp-action="Index"><div class="ic st-submitted"><i class="bi bi-people"></i></div><div><div class="n">@Model.Learners</div><div class="l">Learners</div></div></a></div>
+      <div class="col-6 col-xl-3"><a class="card-x stat" asp-controller="Attendance" asp-action="Index"><div class="ic st-verified"><i class="bi bi-clipboard2-check"></i></div><div><div class="n">@Ui.RateText(Model.AttendanceRate)</div><div class="l">Attendance</div></div></a></div>
+    }
+    <div class="col-6 col-xl-3"><a class="card-x stat" asp-controller="Behaviour" asp-action="Index"><div class="ic st-overturned"><i class="bi bi-flag"></i></div><div><div class="n">@Model.OpenConcerns</div><div class="l">Open concerns</div></div></a></div>
+  }
+</div>
+
+<div class="row g-3">
+  <div class="@(learner || facilitator || assessor || mentor || moderator ? "col-xl-7" : "col-12")">
+
+    @* ---------------- marking queue ---------------- *@
+    @if (assessor) {
+      <div class="card-x mb-3">
+        <div class="hd"><span><i class="bi bi-inbox me-1"></i> Waiting for me to mark</span><a class="small fw-normal" asp-controller="Submissions" asp-action="Index">All marking <i class="bi bi-arrow-right"></i></a></div>
+        @if (Model.ToMark.Count == 0) { <div class="empty"><i class="bi bi-check2-all"></i>All caught up.</div> }
+        <table class="table table-x"><tbody>
+          @foreach (var s in Model.ToMark) {
+            var online = s.Material?.Kind == MaterialKind.OnlineAssessment;
+            <tr>
+              <td><a class="row-link" asp-controller="Submissions" asp-action="Details" asp-route-id="@s.Id">@s.Title</a>
+                <div class="meta">@s.Learner?.FullName · @s.Cohort?.Name · @Ui.Ago(s.SubmittedOn)</div></td>
+              <td><partial name="_Status" model="s.Status" /></td>
+              <td class="text-end text-nowrap">
+                @if (online) { <span class="meta me-2"><i class="bi bi-ui-checks"></i> @s.Score/@s.MaxScore</span> }
+                else if (s.FileId != null) { <a class="btn btn-sm btn-light border" asp-controller="Files" asp-action="Get" asp-route-id="@s.FileId" title="Download script"><i class="bi bi-download"></i></a> }
+                <a class="btn btn-sm btn-primary" asp-controller="Submissions" asp-action="Mark" asp-route-id="@s.Id">@(online ? "Review" : "Mark")</a>
+              </td>
+            </tr>
+          }
+        </tbody></table>
+      </div>
+    }
+
+    @* ---------------- moderation queue ---------------- *@
+    @if (moderator) {
+      <div class="card-x mb-3">
+        <div class="hd"><span><i class="bi bi-shield-check me-1"></i> Waiting for moderation</span><a class="small fw-normal" asp-controller="Submissions" asp-action="Index" asp-route-status="Assessed">All <i class="bi bi-arrow-right"></i></a></div>
+        @if (Model.ToModerate.Count == 0) { <div class="empty"><i class="bi bi-check2-all"></i>Nothing to moderate.</div> }
+        <table class="table table-x"><tbody>
+          @foreach (var s in Model.ToModerate) {
+            <tr><td><a class="row-link" asp-controller="Submissions" asp-action="Details" asp-route-id="@s.Id">@s.Title</a>
+                <div class="meta">@s.Learner?.FullName · assessed by @Ui.NameOf(Model.Names, s.AssessorId)</div></td>
+              <td><span class="oc @Ui.OutcomeClass(s.Outcome)">@Ui.OutcomeLabel(s.Outcome)</span></td>
+              <td class="text-end"><a class="btn btn-sm btn-success" asp-controller="Submissions" asp-action="Moderate" asp-route-id="@s.Id">Moderate</a></td></tr>
+          }
+        </tbody></table>
+      </div>
+    }
+
+    @* ---------------- learner: due ---------------- *@
+    @if (learner) {
+      <div class="card-x mb-3">
+        <div class="hd"><span><i class="bi bi-list-task me-1"></i> Due soon</span></div>
+        @if (Model.ToDo.Count == 0) { <div class="empty"><i class="bi bi-check2-all"></i>Nothing due – well done.</div> }
+        <ul class="list-unstyled m-0">
+          @foreach (var m in Model.ToDo) {
+            <li class="d-flex align-items-center gap-3 px-3 py-2 border-bottom">
+              <span class="ic-sm @Ui.CompClass(m.Component)"><i class="bi @Ui.KindIcon(m.Kind)"></i></span>
+              <div class="flex-grow-1"><a class="row-link" asp-controller="Courses" asp-action="Module" asp-route-id="@m.ModuleId" asp-route-tab="@m.Component">@m.Title</a>
+                <div class="meta">@m.Module?.Code @m.Module?.Title · @Ui.CompLabel(m.Component)</div></div>
+              <span class="small text-nowrap @(m.DueDate < DateTime.Today ? "text-danger fw-semibold" : "")">@Ui.Due(m.DueDate)</span>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+
+    @* ---------------- mentor ---------------- *@
+    @if (mentor) {
+      <div class="card-x mb-3">
+        <div class="hd"><span><i class="bi bi-chat-heart me-1"></i> My mentees</span><a class="small fw-normal" asp-controller="Mentorship" asp-action="Create"><i class="bi bi-plus"></i> Log a session</a></div>
+        <table class="table table-x"><tbody>
+          @foreach (var l in Model.Mentees) {
+            <tr><td><a class="row-link" asp-controller="Learners" asp-action="Details" asp-route-id="@l.LearnerId">@l.Learner?.FullName</a>
+                <div class="meta">Last seen @l.Date.ToString("dd MMM") · @l.Topics</div></td>
+              <td>@Ui.Mood(l.Wellbeing)</td>
+              <td class="text-end small text-nowrap @(l.NextMeeting < DateTime.Today ? "text-danger" : "")">@(l.NextMeeting == null ? "No follow-up set" : "Next: " + l.NextMeeting.Value.ToString("ddd dd MMM"))</td></tr>
+          }
+        </tbody></table>
+      </div>
+    }
+
+    @* ---------------- courses ---------------- *@
+    @if (Model.Courses.Count > 0) {
+      <div class="d-flex justify-content-between align-items-center mb-2"><h5 class="m-0">@(manager ? "Courses" : "My courses")</h5>
+        <a class="small" asp-controller="Courses" asp-action="Index">Open courses <i class="bi bi-arrow-right"></i></a></div>
+      <div class="mb-3"><partial name="~/Views/Courses/_Cards.cshtml" model="Model.Courses" view-data="@(new ViewDataDictionary(ViewData) { ["CardCol"] = manager ? "col-md-6 col-xxl-4" : "col-md-6" })" /></div>
+    }
+
+    @if (Model.Activity.Count > 0) {
+      <div class="card-x mb-3">
+        <div class="hd">Recent assessment activity</div>
+        <div class="bd py-1"><ul class="activity">
+          @foreach (var a in Model.Activity) {
+            <li class="@Ui.ActionClass(a.Action)"><span class="dot"><i class="bi @Ui.ActionIcon(a.Action)"></i></span>
+              <div class="small"><b>@Ui.NameOf(Model.Names, a.UserId)</b> <span class="text-muted">@a.Action.ToLower().Replace("moderation: ", "")</span>
+                <a asp-controller="Submissions" asp-action="Details" asp-route-id="@a.SubmissionId">@a.Submission?.Title</a><div class="meta">@Ui.Ago(a.At)</div></div></li>
+          }
+        </ul></div>
+      </div>
+    }
+  </div>
+
+  @if (learner || facilitator || assessor || mentor || moderator) {
+  <div class="col-xl-5">
+    @* ---------------- classes ---------------- *@
+    @if (learner || facilitator) {
+      <div class="card-x mb-3">
+        <div class="hd"><span><i class="bi bi-calendar-week me-1"></i> @(facilitator ? "My upcoming classes" : "My next classes")</span><a class="small fw-normal" asp-controller="Schedule" asp-action="Index">Timetable <i class="bi bi-arrow-right"></i></a></div>
+        @if (Model.Classes.Count == 0) { <div class="empty py-3">Nothing scheduled.</div> }
+        <ul class="list-unstyled m-0">
+          @foreach (var s in Model.Classes) {
+            var today = s.Start.Date == DateTime.Today;
+            <li class="d-flex gap-3 px-3 py-2 border-bottom" style="border-left:4px solid @Ui.CohortColor(s.CohortId)">
+              <div class="text-center" style="min-width:46px"><div class="small text-uppercase meta">@(today ? "Today" : s.Start.ToString("ddd"))</div><div class="fw-bold">@s.Start.ToString("HH:mm")</div></div>
+              <div class="flex-grow-1 min-w-0"><div class="fw-semibold">@s.Title</div>
+                <div class="meta">@s.Cohort?.Name · <i class="bi @Ui.ModeIcon(s.Mode)"></i> @(string.IsNullOrEmpty(s.Venue) ? Ui.ModeLabel(s.Mode) : s.Venue)</div></div>
+              @if (facilitator && s.Start <= DateTime.Now.AddMinutes(30)) { <a class="btn btn-sm btn-primary align-self-center" asp-controller="Attendance" asp-action="Register" asp-route-id="@s.Id">Register</a> }
+            </li>
+          }
+        </ul>
+      </div>
+    }
+    @if (facilitator && Model.Registers.Count > 0) {
+      <div class="card-x mb-3">
+        <div class="hd"><span><i class="bi bi-clipboard2-x me-1 text-danger"></i> Registers not taken</span></div>
+        <ul class="list-unstyled m-0">
+          @foreach (var s in Model.Registers.Take(5)) {
+            <li class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
+              <div><div class="fw-semibold small">@s.Title</div><div class="meta">@s.Start.ToString("ddd dd MMM HH:mm") · @s.Cohort?.Name</div></div>
+              <a class="btn btn-sm btn-outline-primary" asp-controller="Attendance" asp-action="Register" asp-route-id="@s.Id">Take</a></li>
+          }
+        </ul>
+      </div>
+    }
+    @* ---------------- learner: results ---------------- *@
+    @if (learner) {
+      <div class="card-x mb-3">
+        <div class="hd"><span><i class="bi bi-award me-1"></i> Latest results</span><a class="small fw-normal" asp-controller="Submissions" asp-action="Index">All <i class="bi bi-arrow-right"></i></a></div>
+        @if (Model.Results.Count == 0) { <div class="empty py-3">Nothing submitted yet.</div> }
+        <ul class="list-unstyled m-0">
+          @foreach (var s in Model.Results) {
+            <li class="px-3 py-2 border-bottom d-flex justify-content-between gap-2">
+              <div class="min-w-0"><a class="row-link" asp-controller="Submissions" asp-action="Details" asp-route-id="@s.Id">@s.Title</a><div class="meta">@Ui.Ago(s.SubmittedOn)</div></div>
+              <div class="text-end"><partial name="_Status" model="s.Status" />
+                @if (s.Status == SubmissionStatus.Verified) { <div class="oc @Ui.OutcomeClass(s.Outcome)">@Ui.OutcomeLabel(s.Outcome)</div> }</div>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+    @if (manager || moderator) {
+      var total = Model.Counts.Values.Sum();
+      <div class="card-x p-3 mb-3">
+        <div class="meta mb-2">All submissions · @total</div>
+        <div class="progress-thin mb-2">
+          @foreach (var st in Enum.GetValues<SubmissionStatus>()) {
+            if (total > 0) { <span class="@Ui.StatusClass(st)" style="width:@(100.0 * Model.Counts.GetValueOrDefault(st) / total)%;background:var(--c)"></span> }
+          }
+        </div>
+        <div class="d-flex flex-wrap gap-3 small">
+          @foreach (var st in Enum.GetValues<SubmissionStatus>()) { <span><span class="legend-dot @Ui.StatusClass(st)"></span> @Ui.StatusLabel(st) @Model.Counts.GetValueOrDefault(st)</span> }
+        </div>
+      </div>
+    }
+  </div>
+  }
+</div>

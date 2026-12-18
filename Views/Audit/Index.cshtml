@@ -1,0 +1,31 @@
+@model AuditVm
+@{ ViewData["Title"] = "Audit log"; }
+<div class="page-head">
+  <div><h1>Audit log</h1><div class="sub">Every step in the assessment workflow, newest first.</div></div>
+  <form method="get" class="input-group" style="max-width:320px">
+    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+    <input name="q" value="@Model.Q" class="form-control" placeholder="Search action, title or learner" />
+  </form>
+</div>
+
+<div class="card-x">
+  @if (Model.Items.Count == 0) { <div class="empty"><i class="bi bi-journal"></i>No entries.</div> } else {
+  <div class="table-responsive">
+  <table class="table table-x">
+    <thead><tr><th>When</th><th>Action</th><th>By</th><th>Submission</th><th>Learner</th></tr></thead>
+    <tbody>
+    @foreach (var a in Model.Items) {
+      var role = a.UserId != null && Model.Names.TryGetValue(a.UserId, out var who) ? who.Role : null;
+      <tr>
+        <td class="text-nowrap">@Ui.When(a.At)<div class="meta">@Ui.Ago(a.At)</div></td>
+        <td><span class="badge-st @Ui.ActionClass(a.Action)"><i class="bi @Ui.ActionIcon(a.Action)"></i> @a.Action</span></td>
+        <td><div class="d-flex align-items-center gap-2"><span class="avatar avatar-sm role-@role?.ToLower()">@Ui.Initials(Ui.NameOf(Model.Names, a.UserId))</span><div>@Ui.NameOf(Model.Names, a.UserId)<div class="meta">@Ui.RoleLabel(role)</div></div></div></td>
+        <td><a class="row-link fw-normal" asp-controller="Submissions" asp-action="Details" asp-route-id="@a.SubmissionId">@a.Submission?.Title</a></td>
+        <td>@a.Submission?.Learner?.FullName</td>
+      </tr>
+    }
+    </tbody>
+  </table>
+  </div>
+  }
+</div>

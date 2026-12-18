@@ -1,0 +1,45 @@
+@model Submission
+@{
+    ViewData["Title"] = "Assess: " + Model.Title;
+    var online = Model.Material?.Kind == MaterialKind.OnlineAssessment && Model.Score != null;
+    var pct = online && Model.MaxScore > 0 ? 100 * Model.Score / Model.MaxScore : 0;
+    var suggestCompetent = !online || pct >= (Model.Material?.PassMark ?? 0);
+}
+<div class="page-head">
+  <div>
+    <a class="small text-decoration-none" asp-action="Index"><i class="bi bi-arrow-left"></i> Back to marking</a>
+    <h1 class="mt-1">Assess: @Model.Title</h1>
+    <div class="sub">@(online ? "Online assessment – check the auto-marked answers, then confirm the result." : "Download the learner's script, mark it offline, then upload the marked copy and record the result.")</div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7"><partial name="_Summary" model="Model" /></div>
+  <div class="col-lg-5">
+    @if (Model.Status == SubmissionStatus.Overturned) {
+      <div class="alert alert-danger d-flex gap-2"><i class="bi bi-arrow-counterclockwise"></i>
+        <div><b>Re-assessment requested by the moderator</b><div>@Model.ModeratorComment</div>
+        @if (Model.AssessorFeedback != null) { <div class="small mt-1 opacity-75">Previous decision: @Ui.OutcomeLabel(Model.Outcome) – “@Model.AssessorFeedback”</div> }</div>
+      </div>
+    }
+    <form method="post" enctype="multipart/form-data" class="card-x position-sticky" style="top:80px">
+      <div class="hd">Assessment decision</div>
+      <div class="bd">
+        @if (online) {
+          <div class="alert alert-light border small"><i class="bi bi-robot"></i> Auto-score <b>@Model.Score/@Model.MaxScore (@pct%)</b> – pass mark @Model.Material!.PassMark%. Suggested: <b>@(suggestCompetent ? "Competent" : "Not Yet Competent")</b>.</div>
+        }
+        <div class="row g-2 mb-3">
+          <div class="col-sm-6"><label class="choice st-verified"><input type="radio" name="outcome" value="Competent" checked="@suggestCompetent"> <span><b>Competent</b><div class="meta">All criteria met</div></span></label></div>
+          <div class="col-sm-6"><label class="choice st-overturned"><input type="radio" name="outcome" value="NotYetCompetent" checked="@(!suggestCompetent)"> <span><b>Not Yet Competent</b><div class="meta">Needs more evidence</div></span></label></div>
+        </div>
+        @if (!online) {
+          <label class="form-label fw-semibold">Upload marked script <span class="meta fw-normal">(optional)</span></label>
+          <input type="file" name="markedFile" class="form-control mb-3" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.zip" />
+        }
+        <label class="form-label fw-semibold">Feedback to the learner</label>
+        <textarea name="feedback" class="form-control mb-3" rows="5" placeholder="What was done well, and what (if anything) is missing against the criteria?" required></textarea>
+        <button class="btn btn-primary"><i class="bi bi-check-lg"></i> Save &amp; send to moderator</button>
+      </div>
+    </form>
+  </div>
+</div>

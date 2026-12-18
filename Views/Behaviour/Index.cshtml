@@ -1,0 +1,80 @@
+@model BehaviourVm
+@{
+    var learner = User.IsInRole(Roles.Learner);
+    ViewData["Title"] = learner ? "My behaviour record" : "Behaviour reports";
+    var canReport = Ui.CanReportBehaviour(User);
+    var total = Model.Counts.Values.Sum();
+}
+<div class="page-head">
+  <div><h1>@ViewData["Title"]</h1><div class="sub">Commendations, concerns and incidents – with the action taken and how each was resolved.</div></div>
+  @if (canReport) {
+    <div class="d-flex gap-2">
+      <a class="btn btn-light border" asp-action="Create" asp-route-type="Commendation" asp-route-learnerId="@Model.LearnerId"><i class="bi bi-star"></i> Commend</a>
+      <a class="btn btn-primary" asp-action="Create" asp-route-learnerId="@Model.LearnerId"><i class="bi bi-plus-lg"></i> Log a report</a>
+    </div>
+  }
+</div>
+
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+  <div class="tabs">
+    <a class="@(Model.Type == null && Model.State == null ? "on" : "")" asp-route-learnerId="@Model.LearnerId">All <span class="cnt">@total</span></a>
+    @foreach (var t in Enum.GetValues<BehaviourType>()) {
+      <a class="@(Model.Type == t ? "on" : "")" asp-route-type="@t" asp-route-learnerId="@Model.LearnerId"><i class="bi @Ui.BehIcon(t)"></i> @(t)s <span class="cnt">@Model.Counts.GetValueOrDefault(t)</span></a>
+    }
+    <a class="@(Model.State == "open" ? "on" : "")" asp-route-state="open" asp-route-learnerId="@Model.LearnerId">Open <span class="cnt">@Model.Open</span></a>
+    <a class="@(Model.State == "resolved" ? "on" : "")" asp-route-state="resolved" asp-route-learnerId="@Model.LearnerId">Resolved</a>
+  </div>
+  @if (!learner) {
+    <form method="get" class="ms-auto">
+      @if (Model.Type != null) { <input type="hidden" name="type" value="@Model.Type" /> }
+      @if (Model.State != null) { <input type="hidden" name="state" value="@Model.State" /> }
+      <select name="learnerId" class="form-select" onchange="this.form.submit()">
+        <option value="">All learners</option>
+        @foreach (var l in Model.Learners) { <option value="@l.Id" selected="@(l.Id == Model.LearnerId)">@l.FullName</option> }
+      </select>
+    </form>
+  }
+</div>
+
+@if (Model.Items.Count == 0) {
+  <div class="card-x"><div class="empty"><i class="bi bi-emoji-smile"></i>No reports here.</div></div>
+}
+<div class="row g-3">
+@foreach (var r in Model.Items) {
+  <div class="col-xl-6">
+    <div class="card-x h-100 beh @Ui.BehClass(r.Type)">
+      <div class="bd">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <div class="d-flex gap-2 align-items-center">
+            <span class="ic-sm"><i class="bi @Ui.BehIcon(r.Type)"></i></span>
+            <div>
+              @if (learner) { <b>@r.Type</b> } else { <a class="row-link" asp-controller="Learners" asp-action="Details" asp-route-id="@r.LearnerId">@r.Learner?.FullName</a> }
+              <div class="meta">@r.Type · @r.Category · @r.Date.ToString("dd MMM yyyy")</div>
+            </div>
+          </div>
+          <div class="text-end text-nowrap">
+            @if (r.Type != BehaviourType.Commendation) { <span class="badge @Ui.SevClass(r.Severity)">@r.Severity</span> }
+            @if (r.Type != BehaviourType.Commendation) {
+              if (r.Resolved) { <span class="badge-st st-verified"><i class="bi bi-check2"></i> Resolved</span> }
+              else { <span class="badge-st st-overturned"><i class="bi bi-circle"></i> Open</span> }
+            }
+          </div>
+        </div>
+        <p class="mb-2">@r.Description</p>
+        @if (r.ActionTaken != null) { <div class="small mb-2"><span class="meta">Action taken:</span> @r.ActionTaken</div> }
+        @if (r.Resolution != null) { <div class="quote st-verified small mb-2"><b>Resolved @r.ResolvedOn?.ToString("dd MMM")</b> by @Ui.NameOf(Model.Names, r.ResolvedById): @r.Resolution</div> }
+        <div class="meta">Reported by @Ui.NameOf(Model.Names, r.ReportedById) @(r.Cohort != null ? $"· {r.Cohort.Name}" : "")</div>
+        @if (!r.Resolved && canReport) {
+          <details class="mt-2">
+            <summary class="small text-primary">Resolve…</summary>
+            <form asp-action="Resolve" asp-route-id="@r.Id" method="post" class="mt-2 d-flex gap-2">
+              <input name="resolution" class="form-control form-control-sm" placeholder="How was this resolved?" required />
+              <button class="btn btn-sm btn-success text-nowrap">Mark resolved</button>
+            </form>
+          </details>
+        }
+      </div>
+    </div>
+  </div>
+}
+</div>

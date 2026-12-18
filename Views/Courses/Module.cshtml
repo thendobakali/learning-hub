@@ -1,0 +1,115 @@
+@model ModuleVm
+@inject CourseAccess Access
+@{
+    var m = Model.Module;
+    ViewData["Title"] = $"{m.Code} {m.Title}";
+    var learner = User.IsInRole(Roles.Learner);
+    var inTab = Model.Materials.Where(x => x.Component == Model.Tab).ToList();
+    MaterialKind[] order = [MaterialKind.LearnerGuide, MaterialKind.Formative, MaterialKind.OnlineAssessment, MaterialKind.Summative, MaterialKind.Resource];
+    var idx = Model.Siblings.FindIndex(s => s.Id == m.Id);
+    var prev = idx > 0 ? Model.Siblings[idx - 1] : null;
+    var next = idx < Model.Siblings.Count - 1 ? Model.Siblings[idx + 1] : null;
+}
+<div class="page-head">
+  <div>
+    <a class="small text-decoration-none" asp-action="Details" asp-route-id="@m.ProgrammeId"><i class="bi bi-arrow-left"></i> @m.Programme?.Name</a>
+    <h1 class="mt-1">@m.Title</h1>
+    <div class="sub">Module @m.Order of @Model.Siblings.Count · @m.Code · @m.Credits credits · @m.Description</div>
+  </div>
+  <div class="d-flex gap-2">
+    @if (prev != null) { <a class="btn btn-light border" asp-route-id="@prev.Id" asp-route-tab="@Model.Tab" title="@prev.Title"><i class="bi bi-chevron-left"></i> @prev.Code</a> }
+    @if (next != null) { <a class="btn btn-light border" asp-route-id="@next.Id" asp-route-tab="@Model.Tab" title="@next.Title">@next.Code <i class="bi bi-chevron-right"></i></a> }
+  </div>
+</div>
+
+<div class="comp-tabs mb-3">
+  @foreach (var c in Enum.GetValues<ComponentType>()) {
+    <a class="comp-tab @Ui.CompClass(c) @(c == Model.Tab ? "on" : "")" asp-route-id="@m.Id" asp-route-tab="@c">
+      <i class="bi @Ui.CompIcon(c)"></i>
+      <span><b>@Ui.CompLabel(c)</b><span class="d-block small opacity-75">@Model.Materials.Count(x => x.Component == c) items</span></span>
+    </a>
+  }
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
+  <div class="meta">@Ui.CompBlurb(Model.Tab)</div>
+  @if (Model.CanAdd) {
+    <a class="btn btn-primary" asp-controller="Materials" asp-action="Create" asp-route-moduleId="@m.Id" asp-route-component="@Model.Tab">
+      <i class="bi bi-plus-lg"></i> @(CourseAccess.IsManager(User) ? "Add official material" : "Add my own material")</a>
+  }
+</div>
+
+@if (inTab.Count == 0) { <div class="card-x"><div class="empty"><i class="bi bi-folder2"></i>Nothing here yet.</div></div> }
+
+@foreach (var kind in order) {
+  var items = inTab.Where(x => x.Kind == kind).ToList();
+  if (items.Count == 0) { continue; }
+  <div class="card-x mb-3">
+    <div class="hd"><span><i class="bi @Ui.KindIcon(kind) me-1"></i> @Ui.KindPlural(kind)</span>
+      @if (kind == MaterialKind.Summative && learner) { <span class="meta fw-normal">Download, write offline, then upload your script</span> }</div>
+    @foreach (var x in items) {
+      var file = x.FileId != null ? Model.Files.GetValueOrDefault(x.FileId.Value) : null;
+      var mine = Model.MyLatest.GetValueOrDefault(x.Id);
+      var practice = x.Kind == MaterialKind.OnlineAssessment && !x.IsOfficial;
+      var canAttempt = mine == null || (mine.Status == SubmissionStatus.Verified && mine.Outcome == Outcome.NotYetCompetent);
+      var stats = Model.Stats.GetValueOrDefault(x.Id);
+      <div class="mat-row @(x.Published ? "" : "draft")">
+        <div class="mat-ic @Ui.CompClass(x.Component)"><i class="bi @Ui.KindIcon(x.Kind)"></i></div>
+        <div class="flex-grow-1 min-w-0">
+          <div class="fw-semibold">@x.Title
+            @if (x.IsOfficial) { <span class="badge text-bg-light border ms-1"><i class="bi bi-patch-check"></i> Official</span> }
+            else { <span class="badge text-bg-info ms-1"><i class="bi bi-person-video3"></i> From @Ui.NameOf(Model.Names, x.OwnerId)</span> }
+            @if (!x.Published) { <span class="badge text-bg-secondary ms-1"><i class="bi bi-eye-slash"></i> Draft – hidden from learners</span> }
+            @if (practice) { <span class="badge text-bg-light border ms-1">Practice – not for marks</span> }
+          </div>
+          <div class="meta">@x.Description</div>
+          <div class="meta mt-1 d-flex flex-wrap gap-3">
+            @if (file != null) { <span><i class="bi bi-file-earmark-pdf"></i> @file.FileName · @Ui.Size(file.Size)</span> }
+            @if (x.Kind == MaterialKind.OnlineAssessment) { <span><i class="bi bi-list-ol"></i> @x.Questions.Count questions · @x.TimeLimitMinutes min · pass @x.PassMark%</span> }
+            @if (x.DueDate != null) { <span class="@(x.DueDate < DateTime.Today && canAttempt && learner && x.IsAssessment ? "text-danger" : "")"><i class="bi bi-calendar"></i> @Ui.Due(x.DueDate)</span> }
+            @if (!string.IsNullOrEmpty(x.Url)) { <a href="@x.Url" target="_blank" rel="noopener"><i class="bi bi-link-45deg"></i> Open link</a> }
+          </div>
+
+          @* ---- learner: their attempt ---- *@
+          @if (learner && x.IsAssessment && !practice) {
+            if (mine != null) {
+              <div class="mt-2 d-flex flex-wrap align-items-center gap-2">
+                <partial name="_Status" model="mine.Status" />
+                @if (mine.Score != null) { <span class="small">Score <b>@mine.Score/@mine.MaxScore</b></span> }
+                @if (mine.Status == SubmissionStatus.Verified) { <span class="oc @Ui.OutcomeClass(mine.Outcome)">@Ui.OutcomeLabel(mine.Outcome)</span> }
+                <a class="small" asp-controller="Submissions" asp-action="Details" asp-route-id="@mine.Id">View feedback</a>
+                @if (mine.MarkedFileId != null && mine.Status == SubmissionStatus.Verified) { <a class="small" asp-controller="Files" asp-action="Get" asp-route-id="@mine.MarkedFileId"><i class="bi bi-download"></i> Marked script</a> }
+              </div>
+            }
+            if (canAttempt && x.Kind != MaterialKind.OnlineAssessment) {
+              <form asp-controller="Materials" asp-action="Submit" asp-route-id="@x.Id" method="post" enctype="multipart/form-data" class="upload-row mt-2">
+                <input type="file" name="file" class="form-control form-control-sm" required accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.zip" />
+                <button class="btn btn-sm btn-primary text-nowrap"><i class="bi bi-upload"></i> @(mine == null ? "Upload my answers" : "Resubmit")</button>
+              </form>
+            }
+          }
+        </div>
+
+        <div class="mat-actions">
+          @if (file != null) { <a class="btn btn-sm btn-light border" asp-controller="Files" asp-action="Get" asp-route-id="@file.Id"><i class="bi bi-download"></i> Download</a> }
+          @if (x.Kind == MaterialKind.OnlineAssessment) {
+            if (learner && (practice || canAttempt)) { <a class="btn btn-sm btn-primary" asp-controller="Materials" asp-action="Take" asp-route-id="@x.Id"><i class="bi bi-play-fill"></i> @(practice ? "Practise" : mine == null ? "Start quiz" : "Retake")</a> }
+            else if (!learner) { <a class="btn btn-sm btn-light border" asp-controller="Materials" asp-action="Take" asp-route-id="@x.Id"><i class="bi bi-eye"></i> Preview</a> }
+          }
+          @if (!learner && x.IsAssessment && !practice) {
+            <a class="small text-nowrap" asp-controller="Submissions" asp-action="Index" asp-route-materialId="@x.Id" asp-route-scope="all">
+              @stats.Submitted submitted @if (stats.ToMark > 0) { <span class="badge text-bg-warning">@stats.ToMark to mark</span> }</a>
+          }
+          @if (Access.CanChange(User, x)) {
+            <div class="d-flex gap-1">
+              <form asp-controller="Materials" asp-action="TogglePublish" asp-route-id="@x.Id" method="post">
+                <button class="btn btn-sm btn-link p-0 text-decoration-none">@(x.Published ? "Hide from learners" : "Publish to learners")</button></form>
+              <form asp-controller="Materials" asp-action="Delete" asp-route-id="@x.Id" method="post" onsubmit="return confirm('Delete this material?')">
+                <button class="btn btn-sm btn-link p-0 text-danger" title="Delete"><i class="bi bi-trash"></i></button></form>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </div>
+}

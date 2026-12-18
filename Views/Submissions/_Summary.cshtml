@@ -1,0 +1,53 @@
+@model Submission
+@{
+    var files = ViewData["Files"] as Dictionary<int, FileMeta> ?? new();
+    var script = Model.FileId != null ? files.GetValueOrDefault(Model.FileId.Value) : null;
+    var marked = Model.MarkedFileId != null ? files.GetValueOrDefault(Model.MarkedFileId.Value) : null;
+    var paper = Model.Material?.FileId != null ? files.GetValueOrDefault(Model.Material.FileId.Value) : null;
+    var learner = User.IsInRole(Roles.Learner);
+    var showMarked = marked != null && (!learner || Model.Status == SubmissionStatus.Verified);
+    var online = Model.Material?.Kind == MaterialKind.OnlineAssessment && Model.Answers != null;
+}
+<div class="card-x mb-3">
+  <div class="hd"><span><i class="bi bi-file-earmark-text me-1"></i> Learner evidence</span><partial name="_Status" model="Model.Status" /></div>
+  <div class="bd">
+    <dl class="kv mb-3">
+      <dt>Learner</dt><dd><span class="avatar avatar-sm role-learner me-1">@Ui.Initials(Model.Learner?.FullName)</span> @Model.Learner?.FullName <span class="meta">@Model.Learner?.Email</span></dd>
+      <dt>Course</dt><dd>@Model.Cohort?.Programme?.Name</dd>
+      @if (Model.Material != null) {
+        <dt>Assessment</dt><dd><a asp-controller="Courses" asp-action="Module" asp-route-id="@Model.Material.ModuleId" asp-route-tab="@Model.Material.Component">@Model.Material.Module?.Code @Model.Material.Module?.Title</a>
+          · <span class="badge-st @Ui.CompClass(Model.Material.Component)">@Ui.CompLabel(Model.Material.Component)</span> @Ui.KindLabel(Model.Material.Kind)</dd>
+      }
+      <dt>Cohort</dt><dd>@Model.Cohort?.Name</dd>
+      <dt>Submitted</dt><dd>@Ui.When(Model.SubmittedOn) <span class="meta">(@Ui.Ago(Model.SubmittedOn))</span></dd>
+    </dl>
+
+    @if (online) {
+      var pct = Model.MaxScore > 0 ? 100 * (Model.Score ?? 0) / Model.MaxScore!.Value : 0;
+      var pass = pct >= (Model.Material!.PassMark ?? 0);
+      <div class="d-flex align-items-center gap-3 p-2 rounded border mb-2">
+        <div class="fs-3 fw-bold @(pass ? "oc-c" : "oc-nyc")">@pct%</div>
+        <div><b>Online score @Model.Score / @Model.MaxScore</b><div class="meta">Pass mark @Model.Material.PassMark% – auto-marked; @(pass ? "above" : "below") the pass mark. The assessor confirms the final result.</div></div>
+      </div>
+      @if (!learner || Model.Status == SubmissionStatus.Verified) {
+        <partial name="_QuizReview" model="(Model.Material.Questions.OrderBy(q => q.Order).ToList(), Model.Answers!.Split(',').Select(int.Parse).ToList())" />
+      }
+    } else {
+      <div class="d-flex flex-wrap gap-2">
+        @if (script != null) {
+          <a class="file-chip" asp-controller="Files" asp-action="Get" asp-route-id="@script.Id"><i class="bi bi-file-earmark-arrow-down"></i>
+            <span><b>Learner's answer script</b><span class="d-block meta">@script.FileName · @Ui.Size(script.Size)</span></span></a>
+        }
+        @if (showMarked) {
+          <a class="file-chip marked" asp-controller="Files" asp-action="Get" asp-route-id="@marked!.Id"><i class="bi bi-file-earmark-check"></i>
+            <span><b>Marked script</b><span class="d-block meta">@marked.FileName · @Ui.Size(marked.Size)</span></span></a>
+        }
+        @if (paper != null) {
+          <a class="file-chip muted" asp-controller="Files" asp-action="Get" asp-route-id="@paper.Id"><i class="bi bi-file-earmark-text"></i>
+            <span><b>Assessment paper</b><span class="d-block meta">@paper.FileName</span></span></a>
+        }
+      </div>
+      @if (!string.IsNullOrWhiteSpace(Model.Notes)) { <div class="quote mt-2 small">@Model.Notes</div> }
+    }
+  </div>
+</div>

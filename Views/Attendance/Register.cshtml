@@ -1,0 +1,106 @@
+@model RegisterVm
+@{
+    var s = Model.Session;
+    ViewData["Title"] = "Register: " + s.Title;
+    var learner = User.IsInRole(Roles.Learner);
+    var future = s.Start > DateTime.Now;
+    var recs = Model.Records.Values.ToList();
+}
+<div class="page-head">
+  <div>
+    <a class="small text-decoration-none" asp-controller="Schedule" asp-action="Index" asp-route-week="@s.Start.ToString("yyyy-MM-dd")"><i class="bi bi-arrow-left"></i> Back to schedule</a>
+    <h1 class="mt-1">@s.Title</h1>
+    <div class="sub">@s.Cohort?.Name · @Ui.SessionTime(s)</div>
+  </div>
+  @if (Ui.CanSchedule(User)) {
+    <div class="d-flex gap-2">
+      <a class="btn btn-light border" asp-controller="Schedule" asp-action="Edit" asp-route-id="@s.Id"><i class="bi bi-pencil"></i> Edit class</a>
+      <form asp-controller="Schedule" asp-action="Delete" asp-route-id="@s.Id" method="post" onsubmit="return confirm('Cancel this class? Its register will be deleted too.')">
+        <button class="btn btn-outline-danger"><i class="bi bi-x-lg"></i> Cancel class</button>
+      </form>
+    </div>
+  }
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card-x" style="border-top:4px solid @Ui.CohortColor(s.CohortId)">
+      <div class="hd">Class details</div>
+      <div class="bd">
+        <dl class="kv mb-0">
+          <dt>Programme</dt><dd>@s.Cohort?.Programme?.Name</dd>
+          <dt>Cohort</dt><dd>@s.Cohort?.Name</dd>
+          <dt>When</dt><dd>@s.Start.ToString("dddd dd MMMM yyyy")<br />@s.Start.ToString("HH:mm") – @s.End.ToString("HH:mm") <span class="meta">(@((s.End - s.Start).TotalHours) h)</span></dd>
+          <dt>Delivery</dt><dd><i class="bi @Ui.ModeIcon(s.Mode)"></i> @Ui.ModeLabel(s.Mode)</dd>
+          <dt>Venue</dt><dd>@s.Venue</dd>
+          <dt>Facilitator</dt><dd>@Ui.NameOf(Model.Names, s.FacilitatorId)</dd>
+          @if (!string.IsNullOrEmpty(s.Topic)) { <dt>About</dt><dd>@s.Topic</dd> }
+        </dl>
+      </div>
+    </div>
+    @if (recs.Count > 0 && !learner) {
+      <div class="card-x mt-3 p-3">
+        <div class="d-flex justify-content-between text-center">
+          @foreach (var st in Enum.GetValues<AttendanceStatus>()) {
+            <div><div class="fs-4 fw-bold oc @Ui.AttClass(st)" style="color:var(--c)">@recs.Count(r => r.Status == st)</div><div class="meta">@st</div></div>
+          }
+        </div>
+        <div class="meta mt-2 text-center">Attendance rate <b>@Ui.RateText(Ui.Rate(recs.Select(r => r.Status)))</b></div>
+      </div>
+    }
+  </div>
+
+  <div class="col-lg-8">
+    @if (future) {
+      <div class="alert alert-info"><i class="bi bi-info-circle"></i> This class hasn't started yet – the register opens when it begins.</div>
+    }
+    @if (Model.CanEdit) {
+      <form method="post" class="card-x">
+        <div class="hd"><span><i class="bi bi-clipboard2-check me-1"></i> Attendance register <span class="meta fw-normal">· @Model.Learners.Count learners</span></span>
+          <button type="button" class="btn btn-sm btn-light border" onclick="document.querySelectorAll('input[value=Present]').forEach(i=>i.checked=true)"><i class="bi bi-check2-all"></i> Mark all present</button></div>
+        <table class="table table-x">
+          <thead><tr><th>Learner</th><th>Status</th><th>Note</th></tr></thead>
+          <tbody>
+          @foreach (var l in Model.Learners) {
+            var cur = Model.Records.GetValueOrDefault(l.Id);
+            <tr>
+              <td class="text-nowrap"><div class="d-flex align-items-center gap-2"><span class="avatar avatar-sm role-learner">@Ui.Initials(l.FullName)</span>
+                <a class="row-link" asp-controller="Learners" asp-action="Details" asp-route-id="@l.Id">@l.FullName</a></div></td>
+              <td class="text-nowrap">
+                <div class="att-group">
+                  @foreach (var st in Enum.GetValues<AttendanceStatus>()) {
+                    var idn = $"a{l.Id}{st}";
+                    <input type="radio" class="btn-check" name="status[@l.Id]" id="@idn" value="@st" checked="@((cur?.Status ?? AttendanceStatus.Present) == st)">
+                    <label class="att-btn @Ui.AttClass(st)" for="@idn" title="@st"><i class="bi @Ui.AttIcon(st)"></i> @st</label>
+                  }
+                </div>
+              </td>
+              <td><input name="note[@l.Id]" value="@cur?.Note" class="form-control form-control-sm" placeholder="Optional" /></td>
+            </tr>
+          }
+          </tbody>
+        </table>
+        <div class="bd border-top d-flex justify-content-between align-items-center">
+          <span class="meta">@(recs.Count > 0 ? $"Last saved by {Ui.NameOf(Model.Names, recs.MaxBy(r => r.RecordedAt)!.RecordedById)} · {Ui.Ago(recs.Max(r => r.RecordedAt))}" : "Not taken yet")</span>
+          <button class="btn btn-primary"><i class="bi bi-save"></i> Save register</button>
+        </div>
+      </form>
+    } else if (!future) {
+      <div class="card-x">
+        <div class="hd"><span><i class="bi bi-clipboard2-check me-1"></i> @(learner ? "My attendance" : "Attendance register")</span></div>
+        @if (recs.Count == 0) {
+          <div class="empty"><i class="bi bi-hourglass"></i>The register hasn't been taken for this class yet.</div>
+        } else {
+          <table class="table table-x"><tbody>
+          @foreach (var l in Model.Learners) {
+            var r = Model.Records.GetValueOrDefault(l.Id);
+            <tr><td>@l.FullName</td>
+              <td>@if (r != null) { <span class="badge-st @Ui.AttClass(r.Status)"><i class="bi @Ui.AttIcon(r.Status)"></i> @r.Status</span> } else { <span class="meta">Not recorded</span> }</td>
+              <td class="meta">@r?.Note</td></tr>
+          }
+          </tbody></table>
+        }
+      </div>
+    }
+  </div>
+</div>
