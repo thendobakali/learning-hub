@@ -48,9 +48,36 @@ Attendance rate = (present + late) ÷ (classes recorded − excused). At risk = 
 
 Flow: learner submits → assessor marks → moderator verifies or overturns (back to assessor). Every step is written to AuditLogs.
 
-## Turning login back on
-1. `Program.cs`: replace `AddIdentityCore…` + the `DemoAuthHandler` scheme with `AddDefaultIdentity<ApplicationUser>(…).AddRoles<IdentityRole>().AddEntityFrameworkStores<AppDbContext>()` and add `app.MapRazorPages()`.
-2. Delete `Infrastructure/DemoAuthHandler.cs`, `Controllers/DemoController.cs` and the switcher/reset in `Views/Shared/_Layout.cshtml`.
-3. Replace `EnsureCreated` + `DemoData` with EF migrations (`dotnet ef migrations add Initial`, `Database.MigrateAsync()`).
+## Demo mode vs production mode
+| | Demo (`DemoMode: true`) | Production (`DemoMode: false`, the default) |
+|---|---|---|
+| Where | Only when `ASPNETCORE_ENVIRONMENT=Development` – set in `appsettings.Development.json` | Azure, or anywhere else |
+| Login | None – "Viewing as" switcher | Email + password (ASP.NET Core Identity). 10+ chars, lock-out after 5 failed attempts |
+| Data | Dummy data in LocalDB, **Reset data** button | Empty. Admin adds users, programmes, modules, cohorts and enrolments |
+| Database | `EnsureCreated`, rebuilt when the model changes | EF Core migrations in `Data/Migrations`, applied at start-up. Nothing is ever dropped |
 
-Azure: swap ConnectionStrings:Default for Azure SQL (App Service config / Key Vault) and never deploy demo mode.
+The app refuses to start if `DemoMode` is on outside Development, and `/Demo/*` returns 404 in production.
+
+### Accounts (production)
+- **First admin:** while the database has no users, start-up creates one from the settings
+  `Bootstrap__AdminEmail`, `Bootstrap__AdminPassword` (and optional `Bootstrap__AdminName`).
+  Remove `Bootstrap__AdminPassword` from the settings once you've signed in.
+- **Everyone else:** Admin → *Users & roles* → *Add user*. A temporary password is shown once; the person must
+  choose their own at first sign-in. Admins can reset passwords and disable accounts (history is kept).
+- **Setup order:** users (staff, then learners) → *Programmes & cohorts* → new programme → add modules on the
+  course page → official materials → new cohort (facilitator + assessor) → enrol learners.
+
+### Changing the data model
+After changing an entity, add a migration and commit it; it is applied automatically on the next deploy:
+```
+dotnet ef migrations add <ShortName> --output-dir Data/Migrations
+```
+Also add a probe for the new column/table to `SchemaIsCurrentAsync` in `Data/DemoData.cs` so local demo databases rebuild.
+
+### Azure
+- **Hosting:** App Service, runtime stack .NET 10 (LTS). Database: Azure SQL.
+- **Connection string:** in the web app → *Environment variables* → *Connection strings*, name `Default`, type `SQLAzure`.
+  With managed identity (no password):
+  `Server=tcp:<server>.database.windows.net,1433;Database=<db>;Authentication=Active Directory Managed Identity;Encrypt=True;`
+- **Pipeline:** `azure-pipelines.yml` builds every push/PR and deploys `main` once `azureServiceConnection` and
+  `webAppName` are filled in at the top of the file.

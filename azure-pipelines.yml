@@ -1,9 +1,15 @@
-# Azure DevOps build pipeline for Learning Hub.
-# The code lives on GitHub; this pipeline builds every push to main and every pull request,
-# then publishes the compiled app as a pipeline artifact ("drop").
+# Azure DevOps pipeline for Learning Hub.
+# Build: every push to main and every pull request.
+# Deploy: pushes to main only, and only once the three values under "variables" are filled in:
+#   azureServiceConnection – name of the Azure Resource Manager service connection
+#                            (Project settings → Service connections)
+#   webAppName             – name of the App Service web app
+#   webAppType             – 'webApp' for a Windows web app, 'webAppLinux' for Linux
+# None of these are secrets. The database connection and first-admin password live in the
+# web app's own settings in Azure, never in this repository.
 #
-# Deployment is deliberately NOT included: the app currently runs in demo mode (login switched off),
-# which must never be exposed publicly. Add a deploy stage only after login is turned back on.
+# The app runs in production mode on Azure (real login, migrations applied at start-up).
+# Demo mode is refused outside Development, so it can't be deployed by accident.
 
 trigger:
   branches:
@@ -13,30 +19,58 @@ pr:
   branches:
     include: [ main ]
 
-pool:
-  vmImage: windows-latest
-
 variables:
   buildConfiguration: Release
+  azureServiceConnection: ''
+  webAppName: ''
+  webAppType: webApp
 
-steps:
-  - task: UseDotNet@2
-    displayName: Install .NET 10 SDK
-    inputs:
-      packageType: sdk
-      version: 10.x
+stages:
+  - stage: Build
+    jobs:
+      - job: Build
+        pool:
+          vmImage: windows-latest
+        steps:
+          - task: UseDotNet@2
+            displayName: Install .NET 10 SDK
+            inputs:
+              packageType: sdk
+              version: 10.x
 
-  - script: dotnet restore Lms.csproj
-    displayName: Restore packages
+          - script: dotnet restore Lms.csproj
+            displayName: Restore packages
 
-  - script: dotnet build Lms.csproj --configuration $(buildConfiguration) --no-restore
-    displayName: Build
+          - script: dotnet build Lms.csproj --configuration $(buildConfiguration) --no-restore
+            displayName: Build
 
-  - script: dotnet publish Lms.csproj --configuration $(buildConfiguration) --no-build --output $(Build.ArtifactStagingDirectory)/app
-    displayName: Publish
+          - script: dotnet publish Lms.csproj --configuration $(buildConfiguration) --no-build --output $(Build.ArtifactStagingDirectory)/app
+            displayName: Publish
 
-  - task: PublishPipelineArtifact@1
-    displayName: Upload build artifact
-    inputs:
-      targetPath: $(Build.ArtifactStagingDirectory)/app
-      artifact: drop
+          - task: PublishPipelineArtifact@1
+            displayName: Upload build artifact
+            inputs:
+              targetPath: $(Build.ArtifactStagingDirectory)/app
+              artifact: drop
+
+  - ${{ if and(ne(variables.webAppName, ''), ne(variables.azureServiceConnection, '')) }}:
+    - stage: Deploy
+      dependsOn: Build
+      condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
+      jobs:
+        - deployment: DeployWebApp
+          displayName: Deploy to Azure App Service
+          environment: learning-hub-production
+          pool:
+            vmImage: windows-latest
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - task: AzureWebApp@1
+                    displayName: Deploy to $(webAppName)
+                    inputs:
+                      azureSubscription: ${{ variables.azureServiceConnection }}
+                      appType: $(webAppType)
+                      appName: $(webAppName)
+                      package: $(Pipeline.Workspace)/drop

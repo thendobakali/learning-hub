@@ -2,12 +2,19 @@ using Lms.Data;
 using Lms.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 namespace Lms.Controllers;
 
-/// <summary>DEMO ONLY: switch the "signed-in" user without a password, and reset the dummy data.</summary>
+/// <summary>DEMO ONLY: switch the "signed-in" user without a password, and reset the dummy data.
+/// Every action returns 404 unless DemoMode is on (which is only allowed in Development).</summary>
 [AllowAnonymous]
-public class DemoController : Controller
+public class DemoController(IConfiguration config) : Controller
 {
+    public override void OnActionExecuting(ActionExecutingContext ctx)
+    {
+        if (!config.GetValue<bool>("DemoMode")) ctx.Result = NotFound();
+    }
+
     // Antiforgery tokens are tied to the current user, so a tab opened as someone else would fail here.
     [HttpPost, IgnoreAntiforgeryToken]
     public IActionResult SwitchUser(string email)

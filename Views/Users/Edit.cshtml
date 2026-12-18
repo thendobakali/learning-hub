@@ -1,0 +1,40 @@
+@model Lms.Controllers.UserForm
+@{
+    var isNew = Model.Id == null;
+    ViewData["Title"] = isNew ? "Add user" : "Edit " + Model.FullName;
+}
+<div class="page-head">
+  <div><a class="small text-decoration-none" asp-action="Index"><i class="bi bi-arrow-left"></i> Users &amp; roles</a>
+    <h1 class="mt-1">@ViewData["Title"]</h1>
+    @if (isNew) { <div class="sub">A temporary password is created and shown on the next screen. Give it to the person; they choose their own at first sign-in.</div> }</div>
+</div>
+<form method="post" asp-action="@(isNew ? "Create" : "Edit")" class="card-x" style="max-width:720px">
+  <input type="hidden" asp-for="Id" />
+  <div class="bd">
+    <div asp-validation-summary="All" class="alert alert-danger py-2 small"></div>
+    <div class="row g-3">
+      <div class="col-md-6"><label asp-for="FullName" class="form-label fw-semibold"></label><input asp-for="FullName" class="form-control" /></div>
+      <div class="col-md-6"><label asp-for="Email" class="form-label fw-semibold"></label><input asp-for="Email" class="form-control" /><div class="form-text">They sign in with this.</div></div>
+      <div class="col-12">
+        <label class="form-label fw-semibold">Roles</label>
+        <div class="row g-2">
+          @foreach (var r in Roles.All) {
+            <div class="col-sm-6 col-lg-4">
+              <label class="choice"><input type="checkbox" name="Roles" value="@r" checked="@Model.Roles.Contains(r)" />
+                <span><b><i class="bi @Ui.RoleIcon(r)"></i> @Ui.RoleLabel(r)</b></span></label>
+            </div>
+          }
+        </div>
+        <div class="form-text">Staff can have several roles (e.g. Facilitator + Assessor). Learners have the Learner role only.</div>
+      </div>
+      @if (!isNew) {
+        <div class="col-12"><div class="form-check form-switch"><input asp-for="Enabled" class="form-check-input" role="switch" /><label asp-for="Enabled" class="form-check-label"></label></div>
+          <div class="form-text">Disabled accounts can't sign in. Their history (submissions, marking, registers) is kept.</div></div>
+      }
+    </div>
+    <div class="d-flex gap-2 mt-4">
+      <button class="btn btn-primary">@(isNew ? "Create account" : "Save")</button>
+      <a class="btn btn-link" asp-action="Index">Cancel</a>
+    </div>
+  </div>
+</form>

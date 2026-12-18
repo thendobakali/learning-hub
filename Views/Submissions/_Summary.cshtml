@@ -40,7 +40,7 @@
         }
         @if (showMarked) {
           <a class="file-chip marked" asp-controller="Files" asp-action="Get" asp-route-id="@marked!.Id"><i class="bi bi-file-earmark-check"></i>
-            <span><b>Marked script</b><span class="d-block meta">@marked.FileName · @Ui.Size(marked.Size)</span></span></a>
+            <span><b>Marked script</b><span class="d-block meta">@marked!.FileName · @Ui.Size(marked.Size)</span></span></a>
         }
         @if (paper != null) {
           <a class="file-chip muted" asp-controller="Files" asp-action="Get" asp-route-id="@paper.Id"><i class="bi bi-file-earmark-text"></i>

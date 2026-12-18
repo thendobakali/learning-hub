@@ -1,9 +1,14 @@
-@{ ViewData["Title"] = "Not available for this role"; }
+@inject IConfiguration Config
+@{ ViewData["Title"] = "Not available for this role"; var demo = Config.GetValue<bool>("DemoMode"); }
 <div class="card-x" style="max-width:560px">
   <div class="empty">
     <i class="bi bi-shield-lock"></i>
-    <h5 class="text-body">This page isn't available for your current role</h5>
-    <p>Use <b>Viewing as</b> (top right) to switch to a role that can see it – e.g. an Assessor to mark, or a Moderator to moderate.</p>
-    <a class="btn btn-primary" href="/">Back to dashboard</a>
+    <h5 class="text-body">This page isn't available for your role</h5>
+    @if (demo) {
+      <p>Use <b>Viewing as</b> (top right) to switch to a role that can see it – e.g. an Assessor to mark, or a Moderator to moderate.</p>
+    } else {
+      <p>If you think you should have access, ask your administrator to add the right role to your account.</p>
+    }
+    <a class="btn btn-primary" href="/">Back to home</a>
   </div>
 </div>

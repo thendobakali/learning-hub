@@ -2,15 +2,28 @@
 @{
     ViewData["Title"] = "Programmes & cohorts";
     var programmes = (List<Programme>)ViewBag.Programmes;
+    var manager = CourseAccess.IsManager(User);
 }
 <div class="page-head">
   <div><h1>Programmes &amp; cohorts</h1><div class="sub">@programmes.Count programmes · @Model.Count cohorts · @Model.Sum(c => c.Learners) enrolments</div></div>
+  @if (manager) {
+    <div class="d-flex gap-2">
+      <a class="btn btn-light border" asp-controller="CohortsAdmin" asp-action="NewProgramme"><i class="bi bi-journal-plus"></i> New programme</a>
+      @if (programmes.Count > 0) { <a class="btn btn-primary" asp-controller="CohortsAdmin" asp-action="NewCohort"><i class="bi bi-people"></i> New cohort</a> }
+    </div>
+  }
 </div>
+@if (programmes.Count == 0) {
+  <div class="card-x"><div class="empty"><i class="bi bi-journal-plus"></i>No programmes yet.
+    @if (manager) { <div class="mt-2">Start with <a asp-controller="CohortsAdmin" asp-action="NewProgramme">a new programme</a>, add its modules, then create a cohort and enrol learners.</div> }</div></div>
+}
 
 @foreach (var p in programmes) {
   var rows = Model.Where(c => c.Programme == p.Name).ToList();
   <div class="card-x mb-3">
-    <div class="hd"><span><span class="badge text-bg-dark me-2">@p.Code</span>@p.Name</span><span class="meta fw-normal">@rows.Count cohort(s)</span></div>
+    <div class="hd"><span><span class="badge text-bg-dark me-2">@p.Code</span><a class="text-body text-decoration-none" asp-controller="Courses" asp-action="Details" asp-route-id="@p.Id">@p.Name</a></span>
+      <span class="meta fw-normal">@rows.Count cohort(s)
+        @if (manager) { <a class="ms-2" asp-controller="CohortsAdmin" asp-action="EditProgramme" asp-route-id="@p.Id">Edit</a> <a class="ms-2" asp-controller="CohortsAdmin" asp-action="NewCohort" asp-route-programmeId="@p.Id">+ Cohort</a> }</span></div>
     @if (rows.Count == 0) { <div class="empty">No cohorts yet.</div> } else {
     <table class="table table-x">
       <thead><tr><th>Cohort</th><th>Start date</th><th class="text-center">Learners</th><th class="text-center">Submissions</th><th class="text-center">Competent</th><th style="width:26%">Verified</th></tr></thead>

@@ -7,5 +7,6 @@
   <div><h1>@ViewData["Title"]</h1>
     <div class="sub">@(User.IsInRole(Roles.Learner) ? "The programmes you're enrolled in. Open one to see its modules and materials."
         : all ? "All programmes. Open one to manage its modules and official materials." : "Programmes where you facilitate or assess a cohort.")</div></div>
+  @if (CourseAccess.IsManager(User)) { <a class="btn btn-primary" asp-controller="CohortsAdmin" asp-action="NewProgramme"><i class="bi bi-journal-plus"></i> New programme</a> }
 </div>
 <partial name="_Cards" model="Model" />

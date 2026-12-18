@@ -88,6 +88,7 @@ public static partial class DemoData
             await db.Cohorts.Select(c => c.AssessorId).FirstOrDefaultAsync();
             await db.Submissions.Select(s => s.MarkedFileId).FirstOrDefaultAsync();
             await db.Programmes.Select(p => p.Description).FirstOrDefaultAsync();
+            await db.Users.Select(u => u.MustChangePassword).FirstOrDefaultAsync();
             return true;
         }
         catch (Microsoft.Data.SqlClient.SqlException) { return false; }

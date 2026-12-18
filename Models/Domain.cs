@@ -1,7 +1,12 @@
 using Microsoft.AspNetCore.Identity;
 namespace Lms.Models;
 
-public class ApplicationUser : IdentityUser { public string FullName { get; set; } = ""; }
+public class ApplicationUser : IdentityUser
+{
+    public string FullName { get; set; } = "";
+    /// <summary>Set when an admin creates the account or resets the password: the user must choose their own at next sign-in.</summary>
+    public bool MustChangePassword { get; set; }
+}
 
 public static class Roles
 {

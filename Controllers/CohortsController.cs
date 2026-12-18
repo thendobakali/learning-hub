@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Lms.Controllers;
 
 [Authorize(Roles = $"{Roles.Admin},{Roles.Facilitator},{Roles.Assessor},{Roles.Moderator},{Roles.Mentor},{Roles.ProjectManager}")]
-public class CohortsController(AppDbContext db) : Controller
+public class CohortsController(AppDbContext db, DemoDirectory dir) : Controller
 {
     public async Task<IActionResult> Index()
     {
@@ -27,6 +27,8 @@ public class CohortsController(AppDbContext db) : Controller
         var subs = await db.Submissions.Include(s => s.Learner).Where(s => s.CohortId == id).OrderByDescending(s => s.SubmittedOn).ToListAsync();
         var learnerIds = await db.Enrolments.Where(e => e.CohortId == id).Select(e => e.LearnerId).ToListAsync();
         var learners = await db.Users.Where(u => learnerIds.Contains(u.Id)).OrderBy(u => u.FullName).ToListAsync();
+        ViewBag.Available = (await dir.WithRoleAsync(Roles.Learner)).Where(u => !learnerIds.Contains(u.Id)).ToList();
+        ViewBag.Names = await dir.ByIdAsync();
         return View(new CohortDetailsVm
         {
             Cohort = c,

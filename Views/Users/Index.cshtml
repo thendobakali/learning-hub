@@ -1,0 +1,53 @@
+@model List<Lms.Controllers.UserRow>
+@{
+    ViewData["Title"] = "Users & roles";
+    var counts = (Dictionary<string, int>)ViewBag.Counts;
+    var role = ViewBag.Role as string;
+}
+<div class="page-head">
+  <div><h1>Users &amp; roles</h1><div class="sub">Create accounts for staff and learners. New users get a temporary password and choose their own at first sign-in.</div></div>
+  <a class="btn btn-primary" asp-action="Create" asp-route-role="@role"><i class="bi bi-person-plus"></i> Add user</a>
+</div>
+
+<form method="get" class="d-flex flex-wrap gap-2 mb-3">
+  @if (role != null) { <input type="hidden" name="role" value="@role" /> }
+  <div class="input-group" style="max-width:320px">
+    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+    <input name="q" value="@ViewBag.Q" class="form-control" placeholder="Search name or email" />
+  </div>
+  <button class="btn btn-outline-secondary">Search</button>
+</form>
+<div class="tabs mb-3">
+  <a class="@(role == null ? "on" : "")" asp-route-q="@ViewBag.Q">All <span class="cnt">@counts.Values.Sum()</span></a>
+  @foreach (var r in Roles.All) {
+    <a class="@(role == r ? "on" : "")" asp-route-role="@r" asp-route-q="@ViewBag.Q">@Ui.RoleLabel(r) <span class="cnt">@counts[r]</span></a>
+  }
+</div>
+
+<div class="card-x">
+  @if (Model.Count == 0) { <div class="empty"><i class="bi bi-people"></i>No users yet. Start with your staff, then add learners.</div> } else {
+  <table class="table table-x">
+    <thead><tr><th>Name</th><th>Roles</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var u in Model) {
+      <tr class="@(u.Disabled ? "opacity-50" : "")">
+        <td><div class="d-flex align-items-center gap-2"><span class="avatar avatar-sm role-@(u.Roles.FirstOrDefault()?.ToLower())">@Ui.Initials(u.FullName)</span>
+          <div><b>@u.FullName</b><div class="meta">@u.Email</div></div></div></td>
+        <td>@foreach (var r in u.Roles) { <span class="badge text-bg-light border me-1"><i class="bi @Ui.RoleIcon(r)"></i> @Ui.RoleLabel(r)</span> }</td>
+        <td class="small">
+          @if (u.Disabled) { <span class="text-danger"><i class="bi bi-slash-circle"></i> Disabled</span> }
+          else if (u.LockedOut) { <span class="oc-warn"><i class="bi bi-lock"></i> Locked (too many attempts)</span> }
+          else if (u.MustChangePassword) { <span class="meta"><i class="bi bi-hourglass-split"></i> Hasn't signed in yet</span> }
+          else { <span class="oc-c"><i class="bi bi-check-circle"></i> Active</span> }
+        </td>
+        <td class="text-end text-nowrap">
+          <a class="btn btn-sm btn-light border" asp-action="Edit" asp-route-id="@u.Id">Edit</a>
+          <form asp-action="ResetPassword" asp-route-id="@u.Id" method="post" class="d-inline" onsubmit="return confirm('Give @u.FullName a new temporary password? Their current password will stop working.')">
+            <button class="btn btn-sm btn-light border" title="Reset password"><i class="bi bi-key"></i></button></form>
+        </td>
+      </tr>
+    }
+    </tbody>
+  </table>
+  }
+</div>

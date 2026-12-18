@@ -1,22 +1,47 @@
 @model CohortDetailsVm
 @{
     var c = Model.Cohort;
+    var manager = CourseAccess.IsManager(User);
+    var names = (Dictionary<string, DemoUser>)ViewBag.Names;
+    var available = (List<DemoUser>)ViewBag.Available;
     ViewData["Title"] = c.Name;
 }
 <div class="page-head">
   <div>
     <a class="small text-decoration-none" asp-action="Index"><i class="bi bi-arrow-left"></i> All cohorts</a>
     <h1 class="mt-1">@c.Name</h1>
-    <div class="sub">@c.Programme?.Name (@c.Programme?.Code) · starts @Ui.Date(c.StartDate)</div>
+    <div class="sub">@c.Programme?.Name (@c.Programme?.Code) · starts @Ui.Date(c.StartDate) · Facilitator: @Ui.NameOf(names, c.FacilitatorId) · Assessor: @Ui.NameOf(names, c.AssessorId)</div>
   </div>
-  <a class="btn btn-light border" asp-controller="Submissions" asp-action="Index" asp-route-cohortId="@c.Id"><i class="bi bi-folder2-open"></i> Cohort submissions</a>
+  <div class="d-flex gap-2">
+    @if (manager) { <a class="btn btn-light border" asp-controller="CohortsAdmin" asp-action="EditCohort" asp-route-id="@c.Id"><i class="bi bi-pencil"></i> Edit cohort</a> }
+    <a class="btn btn-light border" asp-controller="Submissions" asp-action="Index" asp-route-cohortId="@c.Id"><i class="bi bi-folder2-open"></i> Cohort submissions</a>
+  </div>
 </div>
 
+@if (manager) {
+  <details class="card-x p-3 mb-3" open="@(Model.Learners.Count == 0)">
+    <summary class="fw-semibold"><i class="bi bi-person-plus"></i> Enrol learners</summary>
+    @if (available.Count == 0) {
+      <p class="meta mt-2 mb-0">Every learner account is already in this cohort. Create learner accounts under <a asp-controller="Users" asp-action="Create" asp-route-role="Learner">Users &amp; roles</a>.</p>
+    } else {
+      <form asp-controller="CohortsAdmin" asp-action="Enrol" method="post" class="mt-2">
+        <input type="hidden" name="cohortId" value="@c.Id" />
+        <input class="form-control form-control-sm mb-2" placeholder="Filter by name…" oninput="const q=this.value.toLowerCase();this.form.querySelectorAll('.enrol-opt').forEach(o=>o.style.display=o.innerText.toLowerCase().includes(q)?'':'none')" style="max-width:300px" />
+        <div class="row g-1 mb-2" style="max-height:260px;overflow:auto">
+          @foreach (var u in available) {
+            <div class="col-md-4 enrol-opt"><label class="form-check"><input class="form-check-input" type="checkbox" name="learnerIds" value="@u.Id" /> @u.FullName <span class="meta">@u.Email</span></label></div>
+          }
+        </div>
+        <button class="btn btn-sm btn-primary">Enrol selected</button>
+      </form>
+    }
+  </details>
+}
 <div class="card-x mb-3">
   <div class="hd"><span>Learners</span><span class="meta fw-normal">@Model.Learners.Count enrolled</span></div>
   @if (Model.Learners.Count == 0) { <div class="empty"><i class="bi bi-people"></i>No learners enrolled.</div> } else {
   <table class="table table-x">
-    <thead><tr><th>Learner</th><th class="text-center">Submissions</th><th class="text-center">In progress</th><th class="text-center">Verified</th><th class="text-center">Competent</th></tr></thead>
+    <thead><tr><th>Learner</th><th class="text-center">Submissions</th><th class="text-center">In progress</th><th class="text-center">Verified</th><th class="text-center">Competent</th>@if (manager) { <th></th> }</tr></thead>
     <tbody>
     @foreach (var l in Model.Learners) {
       <tr>
@@ -25,6 +50,11 @@
         <td class="text-center">@l.Pending</td>
         <td class="text-center">@l.Verified</td>
         <td class="text-center"><span class="oc @(l.Competent > 0 ? "oc-c" : "oc-none")">@l.Competent</span></td>
+        @if (manager) {
+          <td class="text-end"><form asp-controller="CohortsAdmin" asp-action="Unenrol" method="post" onsubmit="return confirm('Remove @l.Name from this cohort? Their records are kept.')">
+            <input type="hidden" name="cohortId" value="@c.Id" /><input type="hidden" name="learnerId" value="@l.Id" />
+            <button class="btn btn-sm btn-link text-danger p-0" title="Remove from cohort"><i class="bi bi-person-dash"></i></button></form></td>
+        }
       </tr>
     }
     </tbody>

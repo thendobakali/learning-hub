@@ -158,3 +158,9 @@ li.mine { background: #f5f8ff; }
 .quiz-opt:has(input:checked) { border-color: var(--submitted); background: color-mix(in srgb, var(--submitted) 8%, white); }
 .timer { font-size: 1.1rem; }
 @media (max-width: 767px) { .comp-tabs { grid-template-columns: 1fr; } .mat-row { flex-wrap: wrap; } .mat-actions { align-items: flex-start; flex-direction: row; flex-wrap: wrap; } }
+
+/* ---------- Sign-in ---------- */
+.auth-page { min-height: 100vh; display: grid; place-items: center; padding: 1.5rem;
+  background: radial-gradient(circle at 20% 10%, #e6ecff, var(--bg) 55%); }
+.auth-card { width: 100%; max-width: 420px; padding: 2rem; }
+.auth-card .brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; font-size: 1.15rem; }

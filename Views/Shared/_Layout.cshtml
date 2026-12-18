@@ -1,6 +1,8 @@
 @using System.Security.Claims
 @inject Lms.Data.DemoDirectory Dir
+@inject IConfiguration Config
 @{
+    var demo = Config.GetValue<bool>("DemoMode");
     var people = await Dir.AllAsync();
     var me = people.FirstOrDefault(p => p.Email == User.Identity?.Name);
     var role = User.FindFirstValue(ClaimTypes.Role);
@@ -65,14 +67,32 @@
       @if (isManager) {
         <div class="nav-sec">Administration</div>
         <a class="nav-link @Active("Cohorts")" asp-controller="Cohorts" asp-action="Index"><i class="bi bi-people"></i> Programmes & cohorts</a>
+        @if (User.IsInRole(Roles.Admin)) {
+          <a class="nav-link @Active("Users")" asp-controller="Users" asp-action="Index"><i class="bi bi-person-gear"></i> Users &amp; roles</a>
+        }
       }
     </nav>
   </aside>
 
   <div class="main">
     <header class="topbar">
+      @if (demo) {
       <div class="demo-pill"><i class="bi bi-lightning-charge-fill"></i> Demo mode – login is off. Use <b>Viewing as</b> to switch role.</div>
+      } else { <div></div> }
       <div class="d-flex align-items-center gap-2">
+        @if (!demo) {
+        <div class="dropdown">
+          <button class="btn user-btn dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="avatar role-@role?.ToLower()">@Ui.Initials(me?.FullName)</span>
+            <span class="text-start lh-sm d-none d-sm-block"><b>@me?.FullName</b><span class="d-block small text-muted">@me?.RolesLabel</span></span>
+          </button>
+          <div class="dropdown-menu dropdown-menu-end shadow">
+            <span class="dropdown-item-text small text-muted">@User.Identity?.Name</span>
+            <a class="dropdown-item" asp-controller="Account" asp-action="ChangePassword"><i class="bi bi-key me-1"></i> Change password</a>
+            <form asp-controller="Account" asp-action="Logout" method="post"><button class="dropdown-item"><i class="bi bi-box-arrow-right me-1"></i> Sign out</button></form>
+          </div>
+        </div>
+        } else {
         <form asp-controller="Demo" asp-action="Reset" method="post" onsubmit="return confirm('Reset all demo data? Changes you made will be lost.')">
           <button class="btn btn-sm btn-light border" title="Reset demo data"><i class="bi bi-arrow-repeat"></i> Reset data</button>
         </form>
@@ -96,6 +116,7 @@
             }
           </form>
         </div>
+        }
       </div>
     </header>
 
